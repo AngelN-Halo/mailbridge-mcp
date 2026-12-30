@@ -20,6 +20,7 @@ def test_icloud(monkeypatch):
     "provider,host,expected",
     [
         ("yahoo", "", "imap.mail.yahoo.com"),
+        ("gmail", "", "imap.gmail.com"),
         ("imap", "inbox.example.org", "inbox.example.org"),
         ("mailinabox", "box.example.org", "box.example.org"),
     ],
@@ -47,7 +48,8 @@ def test_endpoints(provider, host, expected):
         ("imap", "127.0.0.1"),
         ("icloud", "elsewhere.invalid"),
         ("yahoo", "other.invalid"),
-        ("gmail", ""),
+        ("gmail", "other.invalid"),
+        ("exchange", ""),
     ],
 )
 def test_invalid(provider, host):
@@ -95,6 +97,7 @@ def test_tls_before_auth(monkeypatch):
         ("imap", "mail.example.org"),
         ("mailinabox", "box.example.org"),
         ("icloud", ""),
+        ("gmail", ""),
         ("yahoo", ""),
     ],
 )
@@ -120,10 +123,10 @@ def test_profile(provider, host, tmp_path, monkeypatch):
 def test_choice(monkeypatch):
     from mailbridge import setup
 
-    inputs = iter(["3", "box.example.org", "y"])
+    inputs = iter(["4", "box.example.org", "y"])
     monkeypatch.setattr("builtins.input", lambda _: next(inputs))
     assert setup.choose_provider()["host"] == "box.example.org"
-    inputs = iter(["4", "wrong.example.org", "no"])
+    inputs = iter(["5", "wrong.example.org", "no"])
     with pytest.raises(SystemExit):
         setup.choose_provider()
 
@@ -249,3 +252,34 @@ def test_draft_failure_says_why_when_nothing_was_saved(monkeypatch):
         with pytest.raises(RuntimeError) as caught:
             native.auto_save("abc")
         assert ("icloud.com/mail" in str(caught.value)) is shown
+
+
+def test_gmail_setup_accepts_password_as_google_shows_it(monkeypatch):
+    from mailbridge import setup
+
+    inputs = iter(["3", "fixture@gmail.com"])
+    monkeypatch.setattr("builtins.input", lambda _: next(inputs))
+    monkeypatch.setattr(setup.getpass, "getpass", lambda _: "abcd efgh\xa0ijkl mnop ")
+    user, password, options = setup.prompt()
+    assert (user, password) == ("fixture@gmail.com", "abcdefghijklmnop")
+    assert options["provider"] == "gmail"
+
+
+def test_gmail_archive_is_all_mail(monkeypatch):
+    from mailbridge.providers import special
+
+    rows = [
+        ("[Gmail]", [r"\Noselect"]),
+        ("[Gmail]/All Mail", [r"\All"]),
+        ("[Gmail]/Drafts", [r"\Drafts"]),
+        ("[Gmail]/Trash", [r"\Trash"]),
+    ]
+    _folders(monkeypatch, "gmail", *rows)
+    assert [special(r) for r in ("Drafts", "Archive", "Trash")] == [
+        "[Gmail]/Drafts",
+        "[Gmail]/All Mail",
+        "[Gmail]/Trash",
+    ]
+    _folders(monkeypatch, "imap", *rows)
+    with pytest.raises(ValueError, match="Archive"):
+        special("Archive")

@@ -138,11 +138,13 @@ def write_private(path, text):
 def choose_provider():
     from .providers import hostname
 
-    print("1 Yahoo Mail   2 Apple iCloud   3 Mail-in-a-Box   4 Other IMAP over TLS")
+    print(
+        "1 Yahoo Mail   2 Apple iCloud   3 Gmail   4 Mail-in-a-Box   5 Other IMAP over TLS"
+    )
     choice = input("Provider [1]: ").strip() or "1"
-    if choice not in ("1", "2", "3", "4"):
+    if choice not in ("1", "2", "3", "4", "5"):
         raise ValueError("Unknown provider")
-    provider = ("yahoo", "icloud", "mailinabox", "imap")[int(choice) - 1]
+    provider = ("yahoo", "icloud", "gmail", "mailinabox", "imap")[int(choice) - 1]
     options = {"provider": provider}
     if provider in ("mailinabox", "imap"):
         host = hostname(input("Trusted IMAP server hostname (TLS port 993): ").strip())
@@ -166,10 +168,12 @@ def choose_provider():
 def prompt():
     options = choose_provider()
     user = input("Mailbox address: ").strip()
-    if options["provider"] in ("yahoo", "icloud"):
-        password = getpass.getpass(
-            "App-specific password, not your sign-in password (hidden): "
-        ).replace(" ", "")
+    if options["provider"] in ("yahoo", "icloud", "gmail"):
+        password = "".join(
+            getpass.getpass(
+                "App-specific password, not your sign-in password (hidden): "
+            ).split()
+        )
     else:
         password = getpass.getpass("IMAP password for this mailbox (hidden): ")
     return user, password, options

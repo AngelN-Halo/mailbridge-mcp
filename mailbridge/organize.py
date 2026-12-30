@@ -106,7 +106,7 @@ def set_message_starred(message_id: str, starred: bool = True) -> dict:
     return {'status': 'completed', 'message_id': message_id, 'starred': starred}
 
 
-def _is_trash(client, folder):
+def _flags(client, folder):
     mail.folder_name(folder)
     if folder != folder.strip() or '&' in folder:
         raise ValueError('Use an exact ASCII folder name without modified UTF-7')
@@ -123,10 +123,20 @@ def _is_trash(client, folder):
             matches.append(match[1].lower().split())
     if len(matches) != 1:
         raise ValueError('Use an exact listed folder name')
-    if b'\\archive' in matches[0]:
+    return matches[0]
+
+
+def _keeps_all(flags):
+    """Gmail's All Mail holds every message, so moving one elsewhere leaves it there."""
+    return os.getenv('MAIL_PROVIDER') == 'gmail' and b'\\all' in flags
+
+
+def _is_trash(client, folder):
+    flags = _flags(client, folder)
+    if b'\\archive' in flags or _keeps_all(flags):
         _require('ALLOW_ARCHIVE')
     return (folder.lower() in ('trash', 'bin', 'deleted items', 'deleted messages')
-            or b'\\trash' in matches[0])
+            or b'\\trash' in flags)
 
 
 def _prepare(client, action, source, validity, uids, destination, writable=True):
@@ -167,8 +177,10 @@ def _expand(uid_set, size):
     return result
 
 
-def _transfer(client, action, uids, destination, dest_validity):
+def _transfer(client, action, source, uids, destination, dest_validity):
     copy = action == 'copy_message'
+    stays = (action not in ('trash_message', 'bulk_trash_messages')
+             and os.getenv('MAIL_PROVIDER') == 'gmail' and _keeps_all(_flags(client, source)))
     client.response('COPYUID')  # discard any earlier response
     status, _ = client.uid('COPY' if copy else 'MOVE', ','.join(uids), mail.folder_name(destination))
     if status != 'OK':
@@ -179,7 +191,8 @@ def _transfer(client, action, uids, destination, dest_validity):
     if validity != dest_validity or _expand(before, len(uids)) != uids:
         raise ValueError('Mismatched COPYUID')
     new = _expand(after, len(uids))
-    _verify(client, uids, absent=not copy)
+    if not stays:
+        _verify(client, uids, absent=not copy)
     if mail.select(client, destination) != validity:
         raise ValueError('Destination UIDVALIDITY changed')
     _verify(client, new)
@@ -192,7 +205,7 @@ def _single(action, message_id, destination):
     with _session() as client:
         current = _prepare(client, action, source, _number(validity), uids, destination)
         with _change(action, f'{message_id} -> {destination}'):
-            new, = _transfer(client, action, uids, destination, current)
+            new, = _transfer(client, action, source, uids, destination, current)
     return {'status': 'completed', 'message_id': mail.encode_id(destination, current, new)}
 
 
@@ -292,7 +305,7 @@ def _bulk(action, message_ids, destination, token):
             db.execute("UPDATE organize_batches SET state='completed', moved=? WHERE id=?", (json.dumps(new), key))
 
         with _change(action, str(len(uids)), key, claim, finish):
-            new = _transfer(client, action, uids, destination, current)
+            new = _transfer(client, action, source, uids, destination, current)
     return {'status': 'completed', 'batch_id': key, 'changed': len(new), 'dry_run': False,
             'message_ids': [mail.encode_id(destination, current, uid) for uid in new]}
 
@@ -333,7 +346,7 @@ def undo_bulk_move(batch_id: str) -> dict:
         if current != plan['validity']:
             raise ValueError('Original folder UIDVALIDITY changed')
         with _change(action, str(len(uids)), batch_id, claim, finish):
-            new = _transfer(client, action, uids, destination, current)
+            new = _transfer(client, action, plan['destination'], uids, destination, current)
     return {'status': 'undone', 'batch_id': batch_id, 'restored': len(new),
             'message_ids': [mail.encode_id(destination, current, uid) for uid in new]}
 

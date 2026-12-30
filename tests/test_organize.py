@@ -332,3 +332,64 @@ def test_empty_search_without_reply():
             return 'OK', [None]
 
     assert mail.search_uids(Client(), ['ALL']) == []
+
+
+ALL = '[Gmail]/All Mail'
+
+
+class GmailBox(Box):
+    """Every message stays in All Mail unless it goes to Trash."""
+
+    def __init__(self):
+        super().__init__()
+        self.validity[ALL] = '20'
+        self.items[ALL] = {'50', '51'}
+
+    def list(self):
+        return 'OK', [*super().list()[1], b'(\\HasNoChildren \\All) "/" "[Gmail]/All Mail"']
+
+    def uid(self, cmd, arg, *args):
+        source = self.name
+        result = super().uid(cmd, arg, *args)
+        if cmd == 'MOVE' and source == ALL and args[0].strip('"') != 'Trash':
+            self.items[ALL].update(arg.split(','))
+        return result
+
+
+@pytest.fixture
+def gmail(box, monkeypatch):
+    client = GmailBox()
+    monkeypatch.setattr(mail, 'open_imap', lambda: client)
+    monkeypatch.setenv('MAIL_PROVIDER', 'gmail')
+    folders = {'Archive': ALL, 'Trash': 'Trash'}
+    from mailbridge import providers
+    monkeypatch.setattr(providers, 'special', folders.__getitem__)
+    return client
+
+
+def test_gmail_archive_and_back(org, gmail):
+    archived = org.archive_message(IDS[0])
+    assert mail.decode_id(archived['message_id'])[0] == ALL
+    assert '1' not in gmail.items['INBOX']
+    back = org.move_message(mail.encode_id(ALL, '20', 50), 'INBOX')
+    assert mail.decode_id(back['message_id'])[0] == 'INBOX'
+    assert '50' in gmail.items[ALL]
+    assert statuses() == ['started', 'completed'] * 2
+
+
+def test_gmail_all_mail_needs_archive_permission(org, gmail, monkeypatch):
+    monkeypatch.setenv('ALLOW_ARCHIVE', 'false')
+    with pytest.raises(ValueError, match='ALLOW_ARCHIVE'):
+        org.move_message(IDS[0], ALL)
+    assert not gmail.writes
+
+
+def test_gmail_trash_must_leave_all_mail(org, gmail):
+    org.trash_message(mail.encode_id(ALL, '20', 50))
+    assert '50' not in gmail.items[ALL]
+
+
+def test_only_gmail_may_keep_the_original(org, gmail, monkeypatch):
+    monkeypatch.setenv('MAIL_PROVIDER', 'imap')
+    with pytest.raises(RuntimeError, match='unknown'):
+        org.move_message(mail.encode_id(ALL, '20', 50), 'INBOX')

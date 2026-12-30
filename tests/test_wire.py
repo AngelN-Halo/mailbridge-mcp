@@ -16,6 +16,7 @@ from mailbridge import setup, outgoing, native
     [
         ("yahoo", "imap.mail.yahoo.com"),
         ("icloud", "imap.mail.me.com"),
+        ("gmail", "imap.gmail.com"),
         ("mailinabox", "box.example.invalid"),
         ("imap", "mail.example.invalid"),
     ],

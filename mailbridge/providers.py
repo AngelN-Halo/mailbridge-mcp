@@ -69,6 +69,8 @@ def settings(env=None):
         return Provider(
             name, address, address, "imap.mail.yahoo.com", "smtp.mail.yahoo.com", 465
         )
+    if name == "gmail":
+        return Provider(name, address, address, "imap.gmail.com", "smtp.gmail.com", 465)
     if name == "icloud":
         login = (
             address
@@ -88,6 +90,9 @@ def special(role):
         raise ValueError("Unknown folder type")
     if role != "Drafts" and os.getenv("MAIL_PROVIDER", "yahoo") == "yahoo":
         return role
+    label = "\\" + role.lower()
+    if role == "Archive" and os.getenv("MAIL_PROVIDER") == "gmail":
+        label = r"\all"  # Gmail archives by leaving mail only in All Mail
     candidates = []
     names = set()
     for folder in reading.list_folders()["folders"]:
@@ -95,7 +100,7 @@ def special(role):
         if r"\noselect" in flags:
             continue
         names.add(folder["name"])
-        if "\\" + role.lower() in flags:
+        if label in flags:
             candidates.append(folder["name"])
     if not candidates and os.getenv("MAIL_PROVIDER") == "icloud":
         # Apple doesn't label Drafts or Archive, but its folder names are fixed.

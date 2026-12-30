@@ -10,6 +10,7 @@ from mailbridge import setup
     "name,host",
     [
         ("icloud", ""),
+        ("gmail", ""),
         ("yahoo", ""),
         ("mailinabox", "box.example.invalid"),
         ("imap", "mail.example.invalid"),

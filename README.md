@@ -30,10 +30,11 @@ Please read [Privacy](PRIVACY.md) and [Security](SECURITY.md) too. They're short
 |---|---|---|
 | Yahoo Mail | Full address and a [Yahoo app password](https://en-global.help.yahoo.com/kb/SLN15241.html) | Set for you |
 | Apple iCloud Mail | An [app-specific password](https://support.apple.com/en-us/102654) | Set for you |
+| Personal Gmail | A [Google app password](https://support.google.com/accounts/answer/185833), which needs 2-Step Verification | Set for you |
 | Mail-in-a-Box | Full address and mailbox password | Your server's hostname |
 | Other IMAP | Full address and mailbox password | Your provider's IMAP hostname |
 
-MailBridge only connects over verified TLS on port 993. Gmail and Microsoft 365 sign-in (OAuth) isn't supported yet. If your work or school blocks IMAP, please don't use this to get around that policy.
+MailBridge only connects over verified TLS on port 993. Signing in with Google or Microsoft (OAuth) isn't supported yet, so Outlook.com and Microsoft 365 accounts won't work, and many Google Workspace accounts won't either. Changing your Google password also cancels its app passwords. If your work or school blocks IMAP, please don't use this to get around that policy.
 
 ## Set it up
 
@@ -115,6 +116,7 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 | Real Yahoo account | Reading, PDF text and saving a formatted draft worked. Moving mail hasn't been tried. |
 | Real Mail-in-a-Box account | Reading, formatted drafts, replies, forwards, attachments, moving and archiving worked. |
 | Real iCloud account | Reading, PDF text, a formatted draft, archiving and moving worked. |
+| Real Gmail account | Planned. Only tested against a simulated mail server so far. |
 | Other real IMAP accounts | Planned |
 | Claude Desktop and Cursor | Planned |
 | Independent security review | Not yet |
