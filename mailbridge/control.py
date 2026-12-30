@@ -116,6 +116,29 @@ def choose(current, provider=""):
     return features
 
 
+def choose_web_access(directory):
+    """Ask for the sign-in service details. Leaving the first answer empty turns it off."""
+    print(
+        "Web access lets apps like Claude connect over the internet after you sign in."
+    )
+    print("You need your own sign-in service with MFA and an https address first.")
+    issuer = input("Sign-in service address (leave empty to turn web access off): ")
+    if not issuer.strip():
+        setup.web_access(directory)
+        print("Web access is off. The local client token works again.")
+        return
+    resource = input("Public address of this connection, ending in /mcp: ").strip()
+    users = input("User ID (the sub value) of each allowed person: ")
+    clients = input("Client ID of each allowed app, separated by commas: ")
+    print("Apps you connect can read this mailbox, and mail goes to their AI provider.")
+    print("The local client token stops working for this connection.")
+    if input("Turn on web access? [y/N] ").strip().lower() not in ("y", "yes"):
+        raise SystemExit("Cancelled; no changes.")
+    people, apps = ([v.strip() for v in row.split(",")] for row in (users, clients))
+    setup.web_access(directory, issuer.strip(), resource, people, apps)
+    print("Web access is on.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -130,6 +153,7 @@ def main():
             "start",
             "status",
             "stop",
+            "web-access",
         ],
         nargs="?",
         default="install",
@@ -214,7 +238,10 @@ def main():
             parser.error(
                 "Use a local Unix socket Docker context without host or context overrides"
             )
-        if args.action in ("install", "permissions") and not sys.stdin.isatty():
+        if (
+            args.action in ("install", "permissions", "web-access")
+            and not sys.stdin.isatty()
+        ):
             parser.error("Use an interactive terminal")
         if args.action == "install":
             if p.exists():
@@ -232,10 +259,15 @@ def main():
             current = {k for k in setup.FEATURES if data[k] == "true"}
             print("Current optional grants:", ", ".join(sorted(current)) or "none")
             setup.configure(p, choose(current, data.get("MAIL_PROVIDER")))
+        elif args.action == "web-access":
+            choose_web_access(p)
         elif args.action in ("status", "stop"):
             compose(p, "ps" if args.action == "status" else "stop")
             return
         apply(p)
+        if web := setup.profile(p).get("OAUTH_RESOURCE"):
+            print(f"Web access is on for {web}. Sign-in not tested.")
+            return
         print(f"Local endpoint: http://127.0.0.1:{setup.profile(p)['LOCAL_PORT']}/mcp")
         print(
             f"Client bearer file: {p / 'client-token'} (keep private). Mailbox login not tested."

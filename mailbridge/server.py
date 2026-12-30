@@ -7,7 +7,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from starlette.responses import JSONResponse
-from mailbridge import calendars, mail, store, reading, organize, outgoing, native, rich
+from mailbridge import calendars, mail, oauth, store, reading, organize, outgoing, native, rich
 
 class Server(FastMCP):
     async def call_tool(self, name, arguments):
@@ -231,6 +231,8 @@ def http_app():
     if not re.fullmatch(r'[A-Za-z0-9_-]{43,128}', token):
         raise ValueError('Configure a random MCP_BEARER_TOKEN using the account wizard')
     app = mcp.streamable_http_app()
+    if web := oauth.settings():
+        return oauth.protect(app, web)
 
     async def secured(scope, receive, send):
         if scope['type'] == 'http' and scope['path'] != '/health':

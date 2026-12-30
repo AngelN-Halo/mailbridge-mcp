@@ -79,7 +79,7 @@ This builds the container and prints a local address and the location of an acce
 
 ### Connect your assistant
 
-There are notes for [Claude Desktop](docs/claude-desktop.md), [Cursor](docs/cursor.md), [Hermes](docs/hermes.md) and [ChatGPT](docs/chatgpt.md).
+There are notes for [Claude Desktop](docs/claude-desktop.md), [Cursor](docs/cursor.md), [Hermes](docs/hermes.md) and [ChatGPT](docs/chatgpt.md). Apps that run on the web need the [web access setup](docs/web-access.md), which is new and only tested privately so far.
 
 Try this first. It checks your settings without touching your mailbox:
 

@@ -116,9 +116,11 @@ def profile(directory):
         key = Path(data["KEY_FILE"])
         if not key.is_absolute() or key.resolve().is_relative_to(directory):
             raise ValueError("Keep the sign-in key outside the profile")
+    from . import oauth
     from .providers import settings
 
     settings(data)
+    oauth.settings(data)
     selected = {k for k in FEATURES if data[k] == "true"}
     validate(selected)
     validate_provider(data.get("MAIL_PROVIDER"), selected)
@@ -140,6 +142,20 @@ def configure(directory, features):
     validate_provider(data.get("MAIL_PROVIDER"), features)
     data["MAIL_READ_ONLY"] = read_only(features)
     data.update({k: str(k in features).lower() for k in FEATURES})
+    _replace(directory, data)
+
+
+def web_access(directory, issuer="", resource="", users=(), clients=()):
+    """Turn on sign-in for an internet-facing connection, or off when left empty."""
+    from . import oauth
+
+    data = profile(directory)
+    for name in oauth.NAMES:
+        data.pop(name, None)
+    values = (issuer, resource, ",".join(users), ",".join(clients))
+    if any(values):
+        data.update(zip(oauth.NAMES, values))
+        oauth.settings(data)
     _replace(directory, data)
 
 

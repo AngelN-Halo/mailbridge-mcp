@@ -133,6 +133,21 @@ Tested December 30, 2026 with the code released as MailBridge 0.1.3. Nothing was
 
 **Fixed:** Yahoo refuses a direct request for some events, so MailBridge now asks for event details in a way that every calendar server has to support.
 
+## Web access
+
+Added after 0.1.4 and tested privately with Authelia 4.39.28, nginx and made-up mail, on a network with no internet access. All 34 checks passed.
+
+| Test | Result |
+|---|---|
+| Signing in with a password and a phone code, then listing tools | Worked |
+| Renewing access, then cutting it off | Worked |
+| No sign-in, password without the code, or another person | Refused |
+| An app that isn't listed, or a pass for another mailbox | Refused |
+| An expired pass, or the local client token | Refused |
+| Any other address on the server | Closed |
+
+It hasn't been tried with the real Claude or ChatGPT, on the internet or with real mail.
+
 ## Automated
 
 These run on every change, on Python 3.12 and 3.14:
@@ -140,6 +155,7 @@ These run on every change, on Python 3.12 and 3.14:
 - Sign-in and saving drafts over TLS, for all five provider choices
 - Formatted messages, replies, forwards, attachments and embedded images
 - Permissions, access tokens and account separation
+- Web access: signatures, expiry, people, apps and addresses, against a simulated sign-in service
 - Encrypting, unlocking and converting saved sign-ins
 - Microsoft 365 sign-in, renewal and reading, against a simulated Microsoft service
 - Calendar repeats, time zones, clock changes, moved and cancelled events, and free time, against simulated servers
@@ -163,6 +179,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Stars, copy, move, archive, trash and undo
 - [ ] Find the cause of the unconfirmed read changes
 - [ ] Claude Desktop and Cursor
+- [ ] Web access with the real Claude and ChatGPT, using a test mailbox
 
 Google Workspace will need Google's sign-in to be built first, so it isn't on this list yet.
 
