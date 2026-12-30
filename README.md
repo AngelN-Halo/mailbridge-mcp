@@ -40,7 +40,7 @@ Microsoft 365 uses Microsoft's own mail service, and everything else uses IMAP o
 
 ## Set it up
 
-You'll need Linux and Python 3.12 or newer. macOS hasn't been tested, and Windows isn't supported.
+You'll need Linux and Python 3.12 or newer. On Ubuntu and Debian, you may also need to install the `python3-venv` package. macOS hasn't been tested, and Windows isn't supported.
 
 ```sh
 git clone https://github.com/AngelN-Halo/mailbridge-mcp.git

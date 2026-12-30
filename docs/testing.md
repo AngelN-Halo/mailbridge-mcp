@@ -10,6 +10,8 @@ These ran between November 30 and December 28, 2026, on the Yahoo-only version t
 
 That has started. On December 30, 2026, MailBridge itself signed in to a real Yahoo mailbox, listed its folders, read one message and its PDF without marking it as read, and saved one formatted draft. The saved copy kept its heading, color, table and list, and a person confirmed it looked right.
 
+MailBridge 0.1.4 also ran in Docker next to the older Yahoo-only service on the same mailbox. Both returned the same folders, inbox counts and newest messages.
+
 | What was tried | Result |
 |---|---|
 | Listing, searching and reading messages | Worked in regular use |
