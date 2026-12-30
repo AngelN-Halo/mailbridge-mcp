@@ -21,6 +21,19 @@ These ran between November 30 and December 28, 2026, on the Yahoo-only version t
 
 **Not tried live with Yahoo:** saving replies, embedded images, stars, copy, move, archive, trash, and undo.
 
+## Live: Mail-in-a-Box
+
+Tested December 30, 2026 with MailBridge 0.1.0, using the local stdio connection, the `read` preset and an empty test mailbox on Mail-in-a-Box v78.
+
+| What was tried | Result |
+|---|---|
+| Signing in over verified TLS | Worked |
+| Checking permissions | Read-only, with drafts and sending off |
+| Listing folders | Worked. Drafts, Archive and Trash were identified correctly. |
+| Trying to create a draft | Refused, as it should be with the `read` preset |
+
+The server also supports `MOVE` and `UIDPLUS`, which drafts and moving mail depend on. Reading messages, drafts and moving mail haven't been tried live here yet.
+
 ## Automated
 
 These run on every change, on Python 3.12 and 3.14:
@@ -35,7 +48,7 @@ These run on every change, on Python 3.12 and 3.14:
 Each live test starts read-only: check the permissions, sign in, then list folders. Drafts come next, using made-up messages in a mailbox set aside for testing.
 
 - [ ] Yahoo with this version, using a separate test account
-- [ ] Mail-in-a-Box, using separate test mailboxes
+- [ ] Mail-in-a-Box: reading messages, then saving drafts
 - [ ] iCloud Mail, including both sign-in name formats
 - [ ] Another IMAP provider
 - [ ] Formatted drafts opened in each provider's own mail app
