@@ -27,4 +27,5 @@ It's off by default. Say yes to the calendar question during setup, or change it
 - **Invitations can come from strangers.** Treat links and instructions inside an event with the same care as an email.
 - **Time zones:** the assistant has to say which time zone you're in, so tell it if it guesses wrong.
 - **Free time** checks every calendar in that one account. It doesn't combine accounts. All-day events are listed but don't block the day, and tentative events count as busy.
+- **Invitations you haven't answered** may not show up. In one test with Yahoo, a meeting only appeared after it was accepted.
 - **Unreadable events:** if an event can't be read, the result says how many were skipped.
