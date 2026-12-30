@@ -2,7 +2,7 @@
 
 MailBridge can search and read Microsoft 365 mail. It can't save drafts, move mail or send yet. You sign in on Microsoft's own page, so MailBridge never sees your password.
 
-This has only been tested against a simulated Microsoft service so far. Personal accounts such as Outlook.com, Hotmail and Live need a different registration and haven't been tested.
+Reading has been tested with one real Microsoft 365 mailbox. Personal accounts such as Outlook.com, Hotmail and Live need a different registration and haven't been tested.
 
 ## Register MailBridge once
 

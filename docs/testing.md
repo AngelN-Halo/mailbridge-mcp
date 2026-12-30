@@ -94,6 +94,26 @@ Gmail keeps every message in All Mail, even after you move it back to the Inbox.
 
 Replies, forwards, sending attachments, stars, copy, trash, bulk moves and undo haven't been tried live here yet. Google Workspace accounts haven't been tried at all.
 
+## Live: Microsoft 365
+
+Tested December 30, 2026 with the code released as MailBridge 0.1.2, using a real business mailbox and an app registration limited to `Mail.Read`.
+
+| What was tried | Result |
+|---|---|
+| Signing in with a code on Microsoft's page | Worked |
+| Starting again without another sign-in | Worked |
+| Listing folders, including folders inside the Inbox | Worked. Drafts, Archive and Trash were identified correctly. |
+| Listing, searching and filtering messages | Worked |
+| Reading one formatted message and pulling text from its PDF | Worked |
+| Listing the conversation it belongs to | Worked |
+| Trying to create a draft | Refused, as it should be |
+
+A separate trial earlier that day confirmed that reading leaves a message unread. Renewing a sign-in over days or weeks, very large mailboxes and personal Outlook.com accounts haven't been tested.
+
+## Saved sign-ins
+
+On December 30, 2026, three real test profiles (Mail-in-a-Box, iCloud and Gmail) were converted with the `encrypt` command. All three could still sign in afterward, with the same permissions.
+
 ## Automated
 
 These run on every change, on Python 3.12 and 3.14:
@@ -113,7 +133,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail: replies, forwards, stars, copy, trash, bulk moves, undo and the full-address sign-in name
 - [ ] Personal Gmail: replies, forwards, stars, copy, trash, bulk moves and undo
-- [ ] Microsoft 365: sign-in, reading, search, attachments and automatic renewal
+- [ ] Microsoft 365: staying signed in over time
 - [ ] Personal Outlook.com
 - [ ] Another IMAP provider
 - [ ] Formatted drafts opened in each provider's own mail app (done for Yahoo, Mail-in-a-Box and iCloud)
