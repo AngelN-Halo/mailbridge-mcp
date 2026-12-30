@@ -33,7 +33,7 @@ Tested December 30, 2026 with MailBridge 0.1.0 and the two fixes below, using th
 | Trying to create a draft | Refused, as it should be with the `read` preset |
 | Listing and reading three messages, including HTML | Worked. All three stayed unread. |
 | Pulling text from a PDF attachment | Worked |
-| Saving a formatted HTML message to Drafts | Worked. The saved copy was read back and kept its heading, colors, table and list. How it looks in a mail app hasn't been checked. |
+| Saving a formatted HTML message to Drafts | Worked. The saved copy was read back and kept its heading, colors, table and list. A person opened the drafts and confirmed the formatting looked right. |
 
 Replies, forwards, sending attachments, embedded images and organizing mail haven't been tried live here yet.
 
@@ -65,7 +65,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Mail-in-a-Box: replies, forwards and organizing mail
 - [ ] iCloud Mail, including both sign-in name formats
 - [ ] Another IMAP provider
-- [ ] Formatted drafts opened in each provider's own mail app
+- [ ] Formatted drafts opened in each provider's own mail app (done for Mail-in-a-Box)
 - [ ] Replies, attachments and embedded images
 - [ ] Stars, copy, move, archive, trash and undo
 - [ ] Find the cause of the unconfirmed read changes
