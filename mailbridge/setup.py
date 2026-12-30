@@ -52,6 +52,11 @@ PRESETS["organize"] = PRESETS["assistant"] | {
 }
 
 
+def validate_provider(provider, features):
+    if provider == "microsoft" and read_only(features) != "true":
+        raise ValueError("Microsoft accounts are read-only for now")
+
+
 def validate(features):
     if set(features) - set(FEATURES):
         raise ValueError("Unknown permission")
@@ -105,6 +110,7 @@ def profile(directory):
     settings(data)
     selected = {k for k in FEATURES if data[k] == "true"}
     validate(selected)
+    validate_provider(data.get("MAIL_PROVIDER"), selected)
     if (
         data.get("MAIL_READ_ONLY") != read_only(selected)
         or data.get("ALLOW_SAVE_DRAFTS") != "true"
@@ -124,6 +130,7 @@ def read_only(features):
 def configure(directory, features):
     validate(features)
     data = profile(directory)
+    validate_provider(data.get("MAIL_PROVIDER"), features)
     data["MAIL_READ_ONLY"] = read_only(features)
     data.update({k: str(k in features).lower() for k in FEATURES})
     _replace(directory, data)
@@ -171,16 +178,21 @@ def write_private(path, text):
         f.write(text)
 
 
+PERSONAL_MICROSOFT = ("outlook.com", "hotmail.com", "live.com", "msn.com")
+
+
 def choose_provider():
     from .providers import hostname
 
     print(
-        "1 Yahoo Mail   2 Apple iCloud   3 Gmail   4 Mail-in-a-Box   5 Other IMAP over TLS"
+        "1 Yahoo Mail   2 Apple iCloud   3 Gmail   4 Mail-in-a-Box   5 Other IMAP over TLS   6 Microsoft 365"
     )
     choice = input("Provider [1]: ").strip() or "1"
-    if choice not in ("1", "2", "3", "4", "5"):
+    if choice not in ("1", "2", "3", "4", "5", "6"):
         raise ValueError("Unknown provider")
-    provider = ("yahoo", "icloud", "gmail", "mailinabox", "imap")[int(choice) - 1]
+    provider = ("yahoo", "icloud", "gmail", "mailinabox", "imap", "microsoft")[
+        int(choice) - 1
+    ]
     options = {"provider": provider}
     if provider in ("mailinabox", "imap"):
         host = hostname(input("Trusted IMAP server hostname (TLS port 993): ").strip())
@@ -204,7 +216,25 @@ def choose_provider():
 def prompt():
     options = choose_provider()
     user = input("Mailbox address: ").strip()
-    if options["provider"] in ("yahoo", "icloud", "gmail"):
+    if options["provider"] == "microsoft":
+        from . import graph
+
+        client = input("Application (client) ID from Microsoft Entra: ").strip().lower()
+        domain = user.rpartition("@")[2].lower()
+        tenant = "consumers" if domain in PERSONAL_MICROSOFT else domain
+        options.update(client_id=client, tenant=tenant)
+        from .providers import settings
+
+        settings(
+            dict(
+                MAIL_PROVIDER="microsoft",
+                MAIL_ADDRESS=user,
+                MS_CLIENT_ID=client,
+                MS_TENANT=tenant,
+            )
+        )
+        password = graph.sign_in(user, client, tenant)
+    elif options["provider"] in ("yahoo", "icloud", "gmail"):
         password = "".join(
             getpass.getpass(
                 "App-specific password, not your sign-in password (hidden): "
@@ -225,17 +255,20 @@ def create(
     provider="yahoo",
     host="",
     apple_login="short",
+    client_id="",
+    tenant="",
 ):
     from .providers import settings as resolve
 
     validate(features)
+    validate_provider(provider, features)
     directory = directory.resolve()
     if not re.fullmatch(r"[/A-Za-z0-9_.-]+", str(directory)):
         raise ValueError("Use a simple private path without spaces")
     if (
         username != username.strip()
         or not password
-        or len(password) > 512
+        or len(password) > (16_384 if provider == "microsoft" else 512)
         or not password.isascii()
         or not password.isprintable()
     ):
@@ -248,6 +281,8 @@ def create(
         MAIL_ADDRESS=username,
         APPLE_LOGIN=apple_login,
     )
+    if provider == "microsoft":
+        options.update(MS_CLIENT_ID=client_id, MS_TENANT=tenant)
     resolve(options)
     name = "mailbridge-" + secrets.token_hex(8)
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)

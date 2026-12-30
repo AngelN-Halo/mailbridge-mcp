@@ -50,7 +50,17 @@ def client_settings(directory):
     return json.dumps({"mcpServers": {"mailbridge": entry}}, indent=2)
 
 
-def choose(current):
+def choose(current, provider=""):
+    if provider == "microsoft":
+        print("Microsoft accounts are read-only for now: search and read, no changes.")
+        extra = "Also allow formatted text and attachments? [y/N] "
+        if input(extra).strip().lower() in ("y", "yes"):
+            return {
+                "ALLOW_HTML_READ",
+                "ALLOW_ATTACHMENT_READ",
+                "ALLOW_ATTACHMENT_DOWNLOAD",
+            }
+        return set()
     print(
         "Read: search, headers, message text and draft inspection. No mailbox changes."
     )
@@ -100,6 +110,7 @@ def main():
             "desktop",
             "desktop-permissions",
             "encrypt",
+            "sign-in",
             "install",
             "permissions",
             "start",
@@ -125,6 +136,26 @@ def main():
             else:
                 print("The saved sign-in is already encrypted.")
             return
+        if args.action == "sign-in":
+            if not sys.stdin.isatty():
+                parser.error("Use an interactive terminal")
+            data = setup.profile(p)
+            if data["MAIL_PROVIDER"] == "microsoft":
+                from . import graph
+
+                secret = graph.sign_in(
+                    data["MAIL_ADDRESS"], data["MS_CLIENT_ID"], data["MS_TENANT"]
+                )
+            else:
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                secret = getpass.getpass("New password for this mailbox (hidden): ")
+                if data["MAIL_PROVIDER"] in ("yahoo", "icloud", "gmail"):
+                    secret = "".join(secret.split())
+            if not secret or not secret.isascii() or not secret.isprintable():
+                raise ValueError("Use plain keyboard characters")
+            setup.replace_secret(p, secret)
+            print("The new sign-in is saved and encrypted. Restart MailBridge.")
+            return
         if args.action.startswith("desktop"):
             if not sys.stdin.isatty():
                 parser.error("Use an interactive terminal")
@@ -136,12 +167,12 @@ def main():
                     "Local stdio: use only trusted clients. Mail can reach your AI provider."
                 )
                 user, password, options = setup.prompt()
-                setup.create(p, user, password, 18121, choose(set()), **options)
+                grants = choose(set(), options["provider"])
+                setup.create(p, user, password, 18121, grants, **options)
             else:
                 data = setup.profile(p)
-                setup.configure(
-                    p, choose({k for k in setup.FEATURES if data[k] == "true"})
-                )
+                current = {k for k in setup.FEATURES if data[k] == "true"}
+                setup.configure(p, choose(current, data.get("MAIL_PROVIDER")))
             print("Restart the desktop client with these settings:")
             print(client_settings(p))
             return
@@ -176,12 +207,13 @@ def main():
             )
             user, password, options = setup.prompt()
             port = int(input("Local port [18121]: ") or 18121)
-            setup.create(p, user, password, port, choose(set()), **options)
+            grants = choose(set(), options["provider"])
+            setup.create(p, user, password, port, grants, **options)
         elif args.action == "permissions":
             data = setup.profile(p)
             current = {k for k in setup.FEATURES if data[k] == "true"}
             print("Current optional grants:", ", ".join(sorted(current)) or "none")
-            setup.configure(p, choose(current))
+            setup.configure(p, choose(current, data.get("MAIL_PROVIDER")))
         elif args.action in ("status", "stop"):
             compose(p, "ps" if args.action == "status" else "stop")
             return
@@ -194,7 +226,9 @@ def main():
         parser.error(
             "Docker command failed. A saved profile may remain. If changing permissions, stop the service until you can run start successfully."
         )
-    except (OSError, ValueError, getpass.GetPassWarning):
+    except (OSError, ValueError, getpass.GetPassWarning) as exc:
+        if type(exc).__name__ == "SignInProblem":
+            parser.error(str(exc))
         parser.error(
             "Check Docker, profile ownership, account format, port and permission dependencies. Do not share credentials."
         )

@@ -39,6 +39,8 @@ def _ok(response):
 
 def list_folders() -> dict:
     """List IMAP mailbox wire names and flags, including nonselectable folders."""
+    if reader := mail.graph():
+        return reader.list_folders()
     folders = []
     with _connection() as client:
         for item in _ok(client.list()):
@@ -58,6 +60,8 @@ def list_folders() -> dict:
 
 def get_folder_stats(folder: str = 'INBOX') -> dict:
     """Get total and unread counts without opening the mailbox for writes."""
+    if reader := mail.graph():
+        return reader.get_folder_stats(folder)
     name = mail.folder_name(folder)
     with _connection() as client:
         data = _ok(client.status(name, '(MESSAGES UNSEEN)'))
@@ -201,6 +205,8 @@ def _parts(client, uid):
 def list_attachments(message_id: str) -> dict:
     """List attachments and inline files without fetching their contents. Sizes are encoded."""
     _require('ALLOW_ATTACHMENT_READ')
+    if reader := mail.graph():
+        return reader.list_attachments(message_id)
     with _message(message_id) as (client, _, _, uid):
         return {'attachments': [part.metadata() for part in _parts(client, uid) if part.filename]}
 
@@ -236,6 +242,8 @@ def _payload(client, uid, part, limit):
 def attachment(message_id: str, attachment_id: str) -> tuple[str, str, bytes]:
     """Internal bounded read for extraction and forwarding. Never register as a tool."""
     _require('ALLOW_ATTACHMENT_READ')
+    if reader := mail.graph():
+        return reader.attachment(message_id, attachment_id, MAX_ATTACHMENT)
     with _message(message_id) as (client, _, _, uid):
         for part in _parts(client, uid):
             if part.filename and part.section == attachment_id:
@@ -277,6 +285,8 @@ def body_message(message_id):
 def get_message_html(message_id: str) -> dict:
     """Return inert HTML formatting only, without links, attributes or remote resources."""
     _require('ALLOW_HTML_READ')
+    if reader := mail.graph():
+        return _inert(reader.html(message_id)[:500_000])
     with _message(message_id) as (client, _, _, uid):
         part = next((p for p in _parts(client, uid) if p.mime == 'text/html' and not p.filename), None)
         if not part:
@@ -286,6 +296,10 @@ def get_message_html(message_id: str) -> dict:
         text = raw.decode(part.charset, 'replace')
     except (LookupError, UnicodeError):
         text = raw.decode('utf8', 'replace')
+    return _inert(text)
+
+
+def _inert(text):
     tags = set('p br b i em strong ul ol li pre code blockquote div span table tr td th h1 h2 h3 h4'.split())
     html = nh3.clean(text, tags=tags, attributes={}, strip_comments=True)
     if len(html) > 500_000:
@@ -341,6 +355,9 @@ def search_messages_advanced(folder: str = 'INBOX', query: str | None = None,
         raise ValueError('since must precede before')
     if has_attachment is not None:
         _require('ALLOW_ATTACHMENT_READ')
+    if reader := mail.graph():
+        terms = [('', query), ('from:', sender), ('to:', recipient), ('subject:', subject)]
+        return reader.search(folder, terms, since, before, unread_only, flagged_only, has_attachment, limit)
     with _connection() as client:
         validity = mail.select(client, folder)
         uids = mail.search_uids(client, criteria or ['ALL'])
@@ -371,6 +388,8 @@ def _thread_entry(client, folder, validity, uid):
 def get_thread(message_id: str, limit: int = 25) -> dict:
     """Best-effort same-folder header thread, oldest UID first. Scans up to 100 candidates."""
     _check_limit(limit)
+    if reader := mail.graph():
+        return reader.get_thread(message_id, limit)
     with _message(message_id) as (client, folder, validity, uid):
         ids, seed = _thread_entry(client, folder, validity, uid)
         anchors = set(ids[:1] + ids[-2:])

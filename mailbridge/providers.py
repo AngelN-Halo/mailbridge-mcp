@@ -69,6 +69,16 @@ def settings(env=None):
         return Provider(
             name, address, address, "imap.mail.yahoo.com", "smtp.mail.yahoo.com", 465
         )
+    if name == "microsoft":
+        guid = r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+        tenant = env.get("MS_TENANT", "")
+        if not re.fullmatch(guid, env.get("MS_CLIENT_ID", "")):
+            raise ValueError(
+                "Expected the Application (client) ID from Microsoft Entra"
+            )
+        if tenant != "consumers" and not re.fullmatch(guid, tenant):
+            hostname(tenant)
+        return Provider(name, address, address, "graph.microsoft.com", "", 0)
     if name == "gmail":
         return Provider(name, address, address, "imap.gmail.com", "smtp.gmail.com", 465)
     if name == "icloud":
@@ -88,6 +98,8 @@ def special(role):
 
     if role not in ("Drafts", "Archive", "Trash"):
         raise ValueError("Unknown folder type")
+    if os.getenv("MAIL_PROVIDER") == "microsoft":
+        return role
     if role != "Drafts" and os.getenv("MAIL_PROVIDER", "yahoo") == "yahoo":
         return role
     label = "\\" + role.lower()

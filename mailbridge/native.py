@@ -11,7 +11,8 @@ from . import mail, outgoing, reading, store
 
 def folder():
     from .providers import special
-    return special('Drafts')
+
+    return special("Drafts")
 
 
 def list_native_drafts(limit: int = 25) -> dict:
@@ -21,9 +22,12 @@ def list_native_drafts(limit: int = 25) -> dict:
 
 def get_native_draft(message_id: str) -> dict:
     """Read a real mailbox Draft by its mailbox message ID, without marking read."""
-    if mail.decode_id(message_id)[0] != folder():
-        raise ValueError("Expected a mailbox Drafts message ID")
-    msg = reading.body_message(message_id)
+    if reader := mail.graph():
+        msg = reader.draft_message(message_id)
+    else:
+        if mail.decode_id(message_id)[0] != folder():
+            raise ValueError("Expected a mailbox Drafts message ID")
+        msg = reading.body_message(message_id)
     return dict(
         mail.message_details(msg),
         cc=str(msg.get("Cc", "")),

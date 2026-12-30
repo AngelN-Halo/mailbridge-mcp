@@ -25,6 +25,8 @@ def main():
         "MAIL_PROVIDER",
         "MAIL_HOST",
         "APPLE_LOGIN",
+        "MS_TENANT",
+        "MS_CLIENT_ID",
         "MAIL_READ_ONLY",
         "DRAFT_STORAGE",
         "ALLOW_SAVE_DRAFTS",

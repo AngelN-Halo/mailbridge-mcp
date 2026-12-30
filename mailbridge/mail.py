@@ -30,7 +30,17 @@ def credentials():
     return user, password
 
 
+def graph():
+    """The Microsoft Graph reader when this is a Microsoft account, otherwise None."""
+    if os.environ.get('MAIL_PROVIDER') != 'microsoft':
+        return None
+    from . import graph as reader
+    return reader
+
+
 def open_imap():
+    if graph():
+        raise ValueError('Microsoft accounts are read-only for now')
     user, password = credentials()
     from .providers import settings
     provider = settings()
@@ -138,6 +148,8 @@ def search_uids(client, criteria):
 
 
 def find_messages(folder, limit, query=None, unread_only=False):
+    if reader := graph():
+        return reader.find_messages(folder, limit, query, unread_only)
     if not 1 <= limit <= 100:
         raise ValueError('limit must be between 1 and 100')
     client = open_imap()
@@ -152,6 +164,8 @@ def find_messages(folder, limit, query=None, unread_only=False):
 
 
 def fetch_message(message_id):
+    if reader := graph():
+        return reader.body_message(message_id)
     folder, validity, uid = decode_id(message_id)
     client = open_imap()
     try:

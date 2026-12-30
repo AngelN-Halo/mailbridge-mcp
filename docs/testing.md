@@ -101,6 +101,8 @@ These run on every change, on Python 3.12 and 3.14:
 - Sign-in and saving drafts over TLS, for all five provider choices
 - Formatted messages, replies, forwards, attachments and embedded images
 - Permissions, access tokens and account separation
+- Encrypting, unlocking and converting saved sign-ins
+- Microsoft 365 sign-in, renewal and reading, against a simulated Microsoft service
 - A new Docker install, and a draft that survives a restart
 
 ## Planned
@@ -111,6 +113,8 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail: replies, forwards, stars, copy, trash, bulk moves, undo and the full-address sign-in name
 - [ ] Personal Gmail: replies, forwards, stars, copy, trash, bulk moves and undo
+- [ ] Microsoft 365: sign-in, reading, search, attachments and automatic renewal
+- [ ] Personal Outlook.com
 - [ ] Another IMAP provider
 - [ ] Formatted drafts opened in each provider's own mail app (done for Yahoo, Mail-in-a-Box and iCloud)
 - [ ] Replies, attachments and embedded images on the other providers
@@ -118,6 +122,6 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Find the cause of the unconfirmed read changes
 - [ ] Claude Desktop and Cursor
 
-Google Workspace, Outlook.com and Microsoft 365 will need OAuth sign-in to be built first, so they aren't on this list yet.
+Google Workspace will need Google's sign-in to be built first, so it isn't on this list yet.
 
 If you test a provider, please [open an issue](https://github.com/AngelN-Halo/mailbridge-mcp/issues) with the provider, what you tried and what happened. Leave out addresses, message content, tokens and logs.
