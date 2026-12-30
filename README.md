@@ -125,7 +125,7 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 | Real Mail-in-a-Box account | Reading, formatted drafts, replies, forwards, attachments, moving and archiving worked. |
 | Real iCloud account | Reading, PDF text, a formatted draft, archiving and moving worked. |
 | Real personal Gmail account | Reading, PDF text, a formatted draft, archiving and moving back worked. |
-| Real Microsoft 365 account | Reading, search, attachments and staying signed in after a restart worked. Saving drafts has only been tested against a simulated service. |
+| Real Microsoft 365 account | Reading, search, attachments and staying signed in after a restart worked. So did saving a formatted draft and a reply. |
 | Other real IMAP accounts | Planned |
 | Claude Desktop and Cursor | Planned |
 | Independent security review | Not yet |

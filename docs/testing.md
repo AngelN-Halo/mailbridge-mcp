@@ -106,7 +106,10 @@ Tested December 30, 2026 with the code released as MailBridge 0.1.2, using a rea
 | Listing, searching and filtering messages | Worked |
 | Reading one formatted message and pulling text from its PDF | Worked |
 | Listing the conversation it belongs to | Worked |
-| Trying to create a draft | Refused, as it should be |
+| Trying to create a draft with read-only permission | Refused, as it should be |
+| Saving a formatted draft and a reply, with the code after 0.1.3 | Worked. Both were read back and matched, and the reply stayed in the original conversation. The number of sent messages didn't change. How they look in Outlook hasn't been checked. |
+
+**Fixed:** a library was writing web addresses to MailBridge's log, including search words for Microsoft 365. Versions 0.1.2 and 0.1.3 are affected. If your assistant keeps logs, you may want to clear them after updating.
 
 A separate trial earlier that day confirmed that reading leaves a message unread. Renewing a sign-in over days or weeks, very large mailboxes and personal Outlook.com accounts haven't been tested.
 
@@ -148,7 +151,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail: replies, forwards, stars, copy, trash, bulk moves, undo and the full-address sign-in name
 - [ ] Personal Gmail: replies, forwards, stars, copy, trash, bulk moves and undo
-- [ ] Microsoft 365: saving drafts, replies and forwards
+- [ ] Microsoft 365: drafts with attachments and embedded images, and forwards
 - [ ] Microsoft 365: staying signed in over time
 - [ ] Calendars: real events on Mail-in-a-Box, and repeating and all-day events on iCloud and Gmail
 - [ ] Personal Outlook.com

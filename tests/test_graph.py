@@ -653,3 +653,11 @@ def test_stdio_starts_read_only(box):
     tools, data = asyncio.run(main())
     assert all(t.annotations.readOnlyHint for t in tools) and len(tools) == 21
     assert data["provider"] == "microsoft" and data["read_only"] and not data["send"]
+
+
+def test_searches_stay_out_of_the_log(box, caplog):
+    import logging
+
+    caplog.set_level(logging.INFO)
+    server.search_messages("privateword")
+    assert "privateword" not in caplog.text and "graph.microsoft.com" not in caplog.text
