@@ -5,7 +5,7 @@ MailBridge runs on your computer. There's no MailBridge account, hosted service 
 ## Where your information goes
 
 - **Your mail provider.** MailBridge signs in to the server you chose during setup.
-- **Your assistant.** Any message, attachment or draft it asks for is returned to it. The assistant may pass that on to its AI provider or keep it in a transcript, so check its retention settings first. Read-only access still lets it read private mail.
+- **Your assistant.** Any message, attachment, draft or calendar event it asks for is returned to it. The assistant may pass that on to its AI provider or keep it in a transcript, so check its retention settings first. Read-only access still lets it read private mail.
 
 ## What stays on your computer
 

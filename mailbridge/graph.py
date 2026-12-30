@@ -12,6 +12,7 @@ from email.message import EmailMessage
 from email.utils import format_datetime, formataddr
 from pathlib import Path
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -20,6 +21,7 @@ from . import vault
 LOGIN = "https://login.microsoftonline.com"
 GRAPH = "https://graph.microsoft.com/v1.0"
 SCOPE = "openid profile offline_access https://graph.microsoft.com/Mail.Read"
+CALENDAR = "openid profile offline_access https://graph.microsoft.com/Calendars.Read"
 MAX_JSON = 8_000_000
 SCAN = 250
 AGAIN = "Sign in to Microsoft again with: python -m mailbridge.control sign-in"
@@ -69,7 +71,7 @@ def _explain(reply):
         "AADSTS7000218": "Turn on 'Allow public client flows' for the app in Microsoft Entra",
         "AADSTS700016": "That application ID wasn't found in your organization",
         "AADSTS90002": "Microsoft doesn't recognize your organization's domain",
-        "AADSTS65001": "The app still needs Mail.Read permission and approval",
+        "AADSTS65001": "The app still needs approval in Microsoft Entra: Mail.Read for mail, Calendars.Read for calendars",
         "AADSTS90094": "Your organization's admin has to approve the app first",
         "AADSTS530036": "Your organization blocks sign-in with a code",
         "AADSTS53003": "Your organization's security policy blocked this sign-in",
@@ -94,11 +96,12 @@ def _claims(token):
         ) from None
 
 
-def sign_in(address, client_id, tenant, say=print, pause=time.sleep):
+def sign_in(address, client_id, tenant, say=print, pause=time.sleep, calendar=False):
     """Sign in on Microsoft's page. Returns a renewable sign-in to encrypt."""
+    scope = SCOPE + (" https://graph.microsoft.com/Calendars.Read" if calendar else "")
     with _http() as client:
         start = _post(
-            client, tenant, "devicecode", dict(client_id=client_id, scope=SCOPE)
+            client, tenant, "devicecode", dict(client_id=client_id, scope=scope)
         )
         if "device_code" not in start:
             raise SignInProblem(_explain(start))
@@ -172,11 +175,11 @@ def _remember(refresh):
     os.replace(tmp.name, path)
 
 
-def _token(client, fresh=False):
+def _token(client, fresh=False, scope=SCOPE):
     from . import mail
 
     seed = _seed()
-    value, until = _access.get(seed, ("", 0))
+    value, until = _access.get((seed, scope), ("", 0))
     if value and not fresh and time.monotonic() < until:
         return value
     original = mail.credentials()[1]
@@ -190,17 +193,20 @@ def _token(client, fresh=False):
                 client_id=os.environ["MS_CLIENT_ID"],
                 grant_type="refresh_token",
                 refresh_token=refresh,
-                scope=SCOPE,
+                scope=scope,
             ),
         )
         if "access_token" in reply:
             break
-        if reply.get("error") not in ("invalid_grant", "interaction_required"):
+        # Missing approval looks like an ended sign-in, but signing in again won't fix it.
+        consent = "AADSTS65001" in str(reply.get("error_description", ""))
+        ended = reply.get("error") in ("invalid_grant", "interaction_required")
+        if consent or not ended:
             raise ValueError(_explain(reply))
     else:
         raise ValueError(f"Your Microsoft sign-in has ended. {AGAIN}")
     life = max(int(reply.get("expires_in", 0)) - 300, 0)
-    _access[seed] = (reply["access_token"], time.monotonic() + life)
+    _access[seed, scope] = (reply["access_token"], time.monotonic() + life)
     if reply.get("refresh_token"):
         _remember(reply["refresh_token"])
     return reply["access_token"]
@@ -209,13 +215,13 @@ def _token(client, fresh=False):
 # --- Requests
 
 
-def _get(path, params=None, *, raw=False, limit=MAX_JSON, prefer=()):
+def _get(path, params=None, *, raw=False, limit=MAX_JSON, prefer=(), scope=SCOPE):
     url = path if path.startswith(GRAPH + "/") else f"{GRAPH}/me/{path}"
     fresh = waited = False
     with _http() as client:
         while True:
             headers = {
-                "Authorization": "Bearer " + _token(client, fresh),
+                "Authorization": "Bearer " + _token(client, fresh, scope),
                 "Prefer": ", ".join(['IdType="ImmutableId"', *prefer]),
             }
             try:
@@ -243,15 +249,15 @@ def _get(path, params=None, *, raw=False, limit=MAX_JSON, prefer=()):
             raise ValueError(
                 {
                     401: f"Your Microsoft sign-in has ended. {AGAIN}",
-                    403: "Microsoft refused access. The app needs approved Mail.Read permission",
-                    404: "That message or folder no longer exists",
+                    403: "Microsoft refused access. Check the app's approved permissions in Microsoft Entra",
+                    404: "That item no longer exists",
                     429: "Microsoft is limiting requests. Try again in a few minutes",
                 }.get(code, f"Microsoft mail request failed ({code})")
             )
 
 
-def _pages(path, params):
-    page = _get(path, params)
+def _pages(path, params, **options):
+    page = _get(path, params, **options)
     while True:
         yield from page["value"]
         link = page.get("@odata.nextLink")
@@ -259,7 +265,7 @@ def _pages(path, params):
             return
         if not link.startswith(GRAPH + "/"):
             raise ValueError("Unexpected address in Microsoft's reply")
-        page = _get(link)
+        page = _get(link, **options)
 
 
 def _path(message_id, extra=""):
@@ -604,3 +610,135 @@ def attachment(message_id, attachment_id, limit):
             mime = (part.get("contentType") or "application/octet-stream").lower()
             return _filename(part), mime, data
     raise ValueError("Unknown attachment_id")
+
+
+# --- Calendar
+
+ANSWERS = {
+    "accepted": "accepted",
+    "declined": "declined",
+    "tentativelyAccepted": "tentative",
+    "notResponded": "no reply",
+    "organizer": "organizer",
+}
+
+
+def _when(value):
+    """Times are requested in UTC, and Microsoft returns them without saying so."""
+    text = re.sub(r"\.\d+", "", value["dateTime"]).rstrip("Z")
+    return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+
+
+def _event(item, zone):
+    day = bool(item.get("isAllDay"))
+    if day:
+        start = _when(item["start"]).date()
+        end = max(_when(item["end"]).date() - timedelta(days=1), start)
+    else:
+        start = _when(item["start"]).astimezone(zone)
+        end = _when(item["end"]).astimezone(zone)
+    answer = (item.get("responseStatus") or {}).get("response") or "none"
+    free = item.get("showAs") in ("free", "workingElsewhere")
+    return dict(
+        title=_clean(item.get("subject"))[:500] or "(no title)",
+        start=start.isoformat(),
+        end=end.isoformat(),
+        weekday=start.strftime("%A"),
+        all_day=day,
+        location=_clean((item.get("location") or {}).get("displayName"))[:500],
+        repeats=item.get("type") in ("occurrence", "exception", "seriesMaster"),
+        busy=not free and answer != "declined",
+        my_response=ANSWERS.get(answer),
+    )
+
+
+class Calendar:
+    """Calendar reads use their own permission, so mail keeps working without it."""
+
+    FIELDS = (
+        "id,subject,start,end,isAllDay,location,showAs,type,isCancelled,responseStatus"
+    )
+    UTC = 'outlook.timezone="UTC"'
+
+    @staticmethod
+    def calendars():
+        fields = {"$top": 100, "$select": "id,name,isDefaultCalendar"}
+        return [
+            dict(
+                id=c["id"],
+                name=_clean(c["name"]),
+                primary=bool(c.get("isDefaultCalendar")),
+            )
+            for c in _pages("calendars", fields, scope=CALENDAR)
+        ]
+
+    @classmethod
+    def events(cls, chosen, window):
+        zone = ZoneInfo(window["timezone"])
+        first, last = window["first"].isoformat(), window["last"].isoformat()
+        day = timedelta(days=1)
+        params = {
+            "startDateTime": f"{window['start'] - day:%Y-%m-%dT%H:%M:%SZ}",
+            "endDateTime": f"{window['end'] + day:%Y-%m-%dT%H:%M:%SZ}",
+            "$top": 100,
+            "$select": cls.FIELDS,
+        }
+        rows, skipped = [], 0
+        for calendar in chosen:
+            path = f"calendars/{quote(calendar['id'], safe='')}/calendarView"
+            for item in _pages(path, params, scope=CALENDAR, prefer=(cls.UTC,)):
+                if item.get("isCancelled"):
+                    continue
+                if len(rows) >= 2000:
+                    raise ValueError("Too many events. Ask for fewer days")
+                try:
+                    row = _event(item, zone)
+                    if row["all_day"]:
+                        wanted = row["start"] < last and row["end"] >= first
+                    else:
+                        begins, ends = _when(item["start"]), _when(item["end"])
+                        wanted = begins < window["end"] and (
+                            ends > window["start"] or begins >= window["start"]
+                        )
+                except (KeyError, TypeError, ValueError):
+                    skipped += 1
+                    continue
+                if wanted:
+                    rows.append(
+                        dict(event_id=item["id"], calendar=calendar["name"], **row)
+                    )
+        return rows, skipped
+
+    @staticmethod
+    def occurrence_day(event_id):
+        return "2000-01-01"  # Microsoft's IDs already name one occurrence.
+
+    @classmethod
+    def event(cls, event_id, window):
+        if not re.fullmatch(r"[A-Za-z0-9_=+/.-]{8,1024}", event_id or ""):
+            raise ValueError("Invalid event_id; use one returned by list_events")
+        item = _get(
+            "events/" + quote(event_id, safe=""),
+            {"$select": cls.FIELDS + ",body,organizer,attendees,onlineMeeting"},
+            scope=CALENDAR,
+            prefer=(cls.UTC, 'outlook.body-content-type="text"'),
+        )
+        people = []
+        for p in (item.get("attendees") or [])[:200]:
+            who = p.get("emailAddress") or {}
+            answer = (p.get("status") or {}).get("response")
+            people.append(
+                dict(
+                    name=_clean(who.get("name"))[:200],
+                    email=_clean(who.get("address"))[:320],
+                    response=ANSWERS.get(answer, "no reply"),
+                )
+            )
+        return dict(
+            event_id=event_id,
+            **_event(item, ZoneInfo(window["timezone"])),
+            notes=str((item.get("body") or {}).get("content") or "").strip()[:20_000],
+            link=_clean((item.get("onlineMeeting") or {}).get("joinUrl"))[:2000],
+            organizer=_names([item.get("organizer")]),
+            attendees=people,
+        )

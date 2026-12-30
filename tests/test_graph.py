@@ -234,7 +234,7 @@ def test_wizard(fake, tmp_path, monkeypatch, capsys):
     p = tmp_path / "new"
     monkeypatch.setattr(sys, "argv", ["x", "desktop", "--profile", str(p)])
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    answers = iter(["6", ADDRESS, CLIENT, "y"])
+    answers = iter(["6", ADDRESS, CLIENT, "y", "y"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     control.main()
     data = setup.profile(p)
@@ -451,5 +451,5 @@ def test_stdio_starts_read_only(box):
             return tools, data
 
     tools, data = asyncio.run(main())
-    assert all(t.annotations.readOnlyHint for t in tools) and len(tools) == 17
+    assert all(t.annotations.readOnlyHint for t in tools) and len(tools) == 21
     assert data["provider"] == "microsoft" and data["read_only"] and not data["send"]

@@ -182,7 +182,7 @@ def test_offline_wizard(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["mailbridge", "desktop", "--profile", str(p)])
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(control.getpass, "getpass", lambda _: "synthetic")
-    inputs = iter(["2", "y", "fixture@icloud.com", "assistant", "y"])
+    inputs = iter(["2", "y", "fixture@icloud.com", "assistant", "n", "y"])
     monkeypatch.setattr("builtins.input", lambda _: next(inputs))
     control.main()
     assert setup.profile(p)["APPLE_LOGIN"] == "full"

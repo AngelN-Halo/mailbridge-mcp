@@ -13,6 +13,7 @@ MailBridge is a small server you run on your own computer. It connects an assist
 - Write new messages, replies and forwards with headings, tables, colors, links, signatures and embedded images.
 - Revise a draft as many times as you like before saving it to your mailbox.
 - Star, copy, move, archive and trash messages, if you turn those on.
+- Read your calendar and find free time, if you turn that on. It can't add or change events.
 
 Setups created with the included tools can't send email. There's no permanent delete.
 
@@ -100,6 +101,8 @@ Then test the sign-in without opening any mail:
 To change them later, run `.venv/bin/python -m mailbridge.control desktop-permissions` for Option A or `.venv/bin/python -m mailbridge.control permissions` for Option B. Then restart your assistant.
 
 **Upgrading from 0.1.1 or earlier?** Your setup keeps working, but its password isn't encrypted until you run `.venv/bin/python -m mailbridge.control encrypt` and restart. Older copies and backups still hold the old version, so consider replacing the app password afterward.
+
+Reading the calendar is a separate question during setup, and it's off unless you say yes. It works with every provider above except Other IMAP. See the [calendar guide](docs/calendar.md).
 
 Add `--profile ~/.config/mailbridge/second` to the setup and management commands to keep another mailbox separate. Give each Docker setup its own port.
 

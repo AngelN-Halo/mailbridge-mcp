@@ -17,6 +17,17 @@ A tool can appear in your assistant and still be turned off by its permission. `
 
 Reading never marks mail as read. Attachments are limited to 5 MB, and PDFs to 100 pages. There's no text recognition for scanned pages. Threads and attachment searches look at up to 100 messages, and the result says when it was cut short.
 
+## Calendar
+
+These all need calendar read. They never change anything. The [calendar guide](calendar.md) has more.
+
+| Tool | What it does |
+|---|---|
+| `list_calendars` | Lists the calendars in the account |
+| `list_events` | Lists up to 62 days of events, including repeats |
+| `get_event` | Reads one event's notes, organizer and attendees |
+| `find_free_time` | Finds openings between two times of day |
+
 ## Draft
 
 | Tool | Needs |

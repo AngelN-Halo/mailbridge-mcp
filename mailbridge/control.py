@@ -50,17 +50,24 @@ def client_settings(directory):
     return json.dumps({"mcpServers": {"mailbridge": entry}}, indent=2)
 
 
+def ask_calendar(current):
+    on = "ALLOW_CALENDAR_READ" in current
+    prompt = f"Also read this account's calendar? {'[Y/n]' if on else '[y/N]'} "
+    answer = input(prompt).strip().lower()
+    if answer not in ("", "y", "n", "yes", "no"):
+        raise ValueError("Answer y or n")
+    chosen = answer in ("y", "yes") or (not answer and on)
+    return {"ALLOW_CALENDAR_READ"} if chosen else set()
+
+
 def choose(current, provider=""):
     if provider == "microsoft":
         print("Microsoft accounts are read-only for now: search and read, no changes.")
+        features = set()
         extra = "Also allow formatted text and attachments? [y/N] "
         if input(extra).strip().lower() in ("y", "yes"):
-            return {
-                "ALLOW_HTML_READ",
-                "ALLOW_ATTACHMENT_READ",
-                "ALLOW_ATTACHMENT_DOWNLOAD",
-            }
-        return set()
+            features |= setup.READ_FEATURES - {"ALLOW_CALENDAR_READ"}
+        return features | ask_calendar(current)
     print(
         "Read: search, headers, message text and draft inspection. No mailbox changes."
     )
@@ -80,6 +87,8 @@ def choose(current, provider=""):
     if name == "custom":
         features = set()
         for k in setup.FEATURES:
+            if provider == "imap" and k == "ALLOW_CALENDAR_READ":
+                continue
             answer = (
                 input(
                     f"{k[6:].lower().replace('_', ' ')} {'[Y/n]' if k in current else '[y/N]'}: "
@@ -92,7 +101,9 @@ def choose(current, provider=""):
             if answer in ("y", "yes") or (not answer and k in current):
                 features.add(k)
     elif name in setup.PRESETS:
-        features = setup.PRESETS[name]
+        features = set(setup.PRESETS[name])
+        if provider != "imap":
+            features |= ask_calendar(current)
     else:
         raise ValueError("Unknown preset")
     setup.validate(features)
@@ -144,7 +155,10 @@ def main():
                 from . import graph
 
                 secret = graph.sign_in(
-                    data["MAIL_ADDRESS"], data["MS_CLIENT_ID"], data["MS_TENANT"]
+                    data["MAIL_ADDRESS"],
+                    data["MS_CLIENT_ID"],
+                    data["MS_TENANT"],
+                    calendar=data["ALLOW_CALENDAR_READ"] == "true",
                 )
             else:
                 warnings.simplefilter("error", getpass.GetPassWarning)

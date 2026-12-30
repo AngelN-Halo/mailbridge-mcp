@@ -27,7 +27,14 @@ FEATURES = (
     "ALLOW_TRASH",
     "ALLOW_BULK_MOVE",
     "ALLOW_BULK_TRASH",
+    "ALLOW_CALENDAR_READ",
 )
+READ_FEATURES = {
+    "ALLOW_HTML_READ",
+    "ALLOW_ATTACHMENT_READ",
+    "ALLOW_ATTACHMENT_DOWNLOAD",
+    "ALLOW_CALENDAR_READ",
+}
 
 
 PRESETS = {
@@ -55,6 +62,8 @@ PRESETS["organize"] = PRESETS["assistant"] | {
 def validate_provider(provider, features):
     if provider == "microsoft" and read_only(features) != "true":
         raise ValueError("Microsoft accounts are read-only for now")
+    if provider == "imap" and "ALLOW_CALENDAR_READ" in features:
+        raise ValueError("Calendars aren't available for this provider yet")
 
 
 def validate(features):
@@ -85,8 +94,10 @@ def profile(directory):
             raise ValueError("Use a private profile owned by this user")
     rows = p.read_text().splitlines()
     data = dict(line.split("=", 1) for line in rows)
+    repeated = len(rows) != len(data)
+    data.setdefault("ALLOW_CALENDAR_READ", "false")  # profiles made before 0.1.3
     if (
-        len(rows) != len(data)
+        repeated
         or data.get("ACCOUNT_FILE") != str(p)
         or not re.fullmatch(
             "mailbridge-[a-f0-9]{16}", data.get("COMPOSE_PROJECT_NAME", "")
@@ -120,11 +131,7 @@ def profile(directory):
 
 
 def read_only(features):
-    return str(
-        not set(features).difference(
-            {"ALLOW_HTML_READ", "ALLOW_ATTACHMENT_READ", "ALLOW_ATTACHMENT_DOWNLOAD"}
-        )
-    ).lower()
+    return str(not set(features).difference(READ_FEATURES)).lower()
 
 
 def configure(directory, features):

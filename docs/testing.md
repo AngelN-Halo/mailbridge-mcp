@@ -114,6 +114,18 @@ A separate trial earlier that day confirmed that reading leaves a message unread
 
 On December 30, 2026, three real test profiles (Mail-in-a-Box, iCloud and Gmail) were converted with the `encrypt` command. All three could still sign in afterward, with the same permissions.
 
+## Live: Calendars
+
+Tested December 30, 2026 with the code after MailBridge 0.1.2. Nothing was changed on any calendar.
+
+| Provider | Result |
+|---|---|
+| Yahoo | Listed calendars and events, including repeating all-day events. Event details and free time worked. |
+| iCloud, Gmail and Mail-in-a-Box | Listed calendars and searched them without errors, but the test calendars were empty. |
+| Microsoft 365 | Not yet. It needs one more approved permission. |
+
+**Fixed:** Yahoo refuses a direct request for some events, so MailBridge now asks for event details in a way that every calendar server has to support.
+
 ## Automated
 
 These run on every change, on Python 3.12 and 3.14:
@@ -123,6 +135,7 @@ These run on every change, on Python 3.12 and 3.14:
 - Permissions, access tokens and account separation
 - Encrypting, unlocking and converting saved sign-ins
 - Microsoft 365 sign-in, renewal and reading, against a simulated Microsoft service
+- Calendar repeats, time zones, clock changes, moved and cancelled events, and free time, against simulated servers
 - A new Docker install, and a draft that survives a restart
 
 ## Planned
@@ -134,6 +147,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] iCloud Mail: replies, forwards, stars, copy, trash, bulk moves, undo and the full-address sign-in name
 - [ ] Personal Gmail: replies, forwards, stars, copy, trash, bulk moves and undo
 - [ ] Microsoft 365: staying signed in over time
+- [ ] Calendars with real events on iCloud, Gmail, Mail-in-a-Box and Microsoft 365
 - [ ] Personal Outlook.com
 - [ ] Another IMAP provider
 - [ ] Formatted drafts opened in each provider's own mail app (done for Yahoo, Mail-in-a-Box and iCloud)

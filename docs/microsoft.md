@@ -1,6 +1,6 @@
 # Microsoft 365
 
-MailBridge can search and read Microsoft 365 mail. It can't save drafts, move mail or send yet. You sign in on Microsoft's own page, so MailBridge never sees your password.
+MailBridge can search and read Microsoft 365 mail, and read your calendar if you allow it. It can't save drafts, move mail or send yet. You sign in on Microsoft's own page, so MailBridge never sees your password.
 
 Reading has been tested with one real Microsoft 365 mailbox. Personal accounts such as Outlook.com, Hotmail and Live need a different registration and haven't been tested.
 
@@ -13,7 +13,8 @@ You or your organization's admin does this one time. If it's a work or school ac
 3. Copy the **Application (client) ID**. It isn't a secret. You don't need to create a client secret.
 4. Under **Authentication**, turn on **Allow public client flows** and save.
 5. Under **API permissions**, add **Microsoft Graph → Delegated permissions → Mail.Read**. Don't choose Application permissions, because those can cover every mailbox in the organization.
-6. Select **Grant admin consent**. People can then use MailBridge to read their own mail, but only after they sign in.
+6. If you want calendar reading, add **Calendars.Read** the same way.
+7. Select **Grant admin consent**. People can then use MailBridge to read their own mail and calendar, but only after they sign in.
 
 ## Connect a mailbox
 

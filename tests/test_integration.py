@@ -4,7 +4,7 @@ from mailbridge import server, outgoing
 
 def test_registry(monkeypatch):
     names = {t.name for t in server.mcp._tool_manager.list_tools()}
-    assert len(names) == 39 and {'save_native_draft','list_native_drafts','get_native_draft'} <= names
+    assert len(names) == 43 and {'save_native_draft','list_native_drafts','get_native_draft'} <= names
     assert {'draft_forward','list_attachments','undo_bulk_move','mailbox_digest'} <= names
     monkeypatch.setattr(outgoing,'send_draft',lambda draft_id: {'id':draft_id})
     assert server.send_reply('test') == {'id':'test'}
@@ -32,4 +32,4 @@ def test_access(monkeypatch,tmp_path):
         assert c.get('/mcp').status_code==401
         assert c.post('/mcp',json=body,headers={'authorization':'Bearer '+secrets.token_urlsafe(36)}).status_code==401
         assert c.post('/mcp',json=body,headers={**headers,'Origin':'https://other.invalid'}).status_code==403
-        assert len(c.post('/mcp',json=body,headers=headers).json()['result']['tools'])==39
+        assert len(c.post('/mcp',json=body,headers=headers).json()['result']['tools'])==43
