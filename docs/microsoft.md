@@ -14,7 +14,7 @@ You or your organization's admin does this one time. If it's a work or school ac
 4. Under **Authentication**, turn on **Allow public client flows** and save.
 5. Under **API permissions**, add **Microsoft Graph → Delegated permissions → Mail.Read**. Don't choose Application permissions, because those can cover every mailbox in the organization.
 6. If you want calendar reading, add **Calendars.Read** the same way.
-7. Select **Grant admin consent**. People can then use MailBridge to read their own mail and calendar, but only after they sign in.
+7. Select **Grant admin consent**. People can then use MailBridge to read their own mail and calendar, but only after they sign in. Each permission should then show as **Granted**. If one doesn't, open MailBridge under **Enterprise applications → Permissions** and grant consent there.
 
 ## Connect a mailbox
 
