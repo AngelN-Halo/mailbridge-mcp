@@ -1,0 +1,193 @@
+"""Install or manage one local MailBridge profile. No provider login test."""
+
+import argparse
+import getpass
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import warnings
+from . import setup
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def compose(directory, *args):
+    setup.profile(directory)
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(
+            ("COMPOSE_", "DOCKER_HOST", "DOCKER_CONTEXT", "MAIL_", "MCP_", "ALLOW_")
+        )
+        and k not in {"ACCOUNT_FILE", "LOCAL_PORT"}
+    }
+    argv = [
+        "docker",
+        "compose",
+        "-f",
+        "compose.local.yaml",
+        "--env-file",
+        str(directory.resolve() / ".env"),
+    ]
+    subprocess.run(argv + list(args), cwd=ROOT, env=env, check=True)
+
+
+def apply(directory):
+    compose(directory, "config", "--quiet")
+    compose(directory, "up", "-d", "--build", "--wait", "--wait-timeout", "90")
+
+
+def client_settings(directory):
+    """Client configuration containing paths only, never credentials."""
+    entry = {
+        "command": sys.executable,
+        "args": ["-I", str(ROOT / "desktop.py"), str(directory)],
+    }
+    return json.dumps({"mcpServers": {"mailbridge": entry}}, indent=2)
+
+
+def choose(current):
+    print(
+        "Read: search, headers, message text and draft inspection. No mailbox changes."
+    )
+    print(
+        "Assistant: adds HTML, file reading and downloads, and native drafts with files."
+    )
+    print(
+        "Organize: adds read/unread (including bulk), star, copy, move, archive and folder creation."
+    )
+    print(
+        "Custom: individual switches including Trash and bulk moves. Direct sending stays off."
+    )
+    name = (
+        input("Choose read / assistant / organize / custom [read]: ").strip().lower()
+        or "read"
+    )
+    if name == "custom":
+        features = set()
+        for k in setup.FEATURES:
+            answer = (
+                input(
+                    f"{k[6:].lower().replace('_', ' ')} {'[Y/n]' if k in current else '[y/N]'}: "
+                )
+                .strip()
+                .lower()
+            )
+            if answer not in ("", "y", "n", "yes", "no"):
+                raise ValueError("Answer y or n")
+            if answer in ("y", "yes") or (not answer and k in current):
+                features.add(k)
+    elif name in setup.PRESETS:
+        features = setup.PRESETS[name]
+    else:
+        raise ValueError("Unknown preset")
+    setup.validate(features)
+    print("Optional grants:", ", ".join(sorted(features)) or "none")
+    if input("Apply these permissions? [y/N] ").strip().lower() not in ("y", "yes"):
+        raise SystemExit("Cancelled; no changes.")
+    return features
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "action",
+        choices=[
+            "desktop",
+            "desktop-permissions",
+            "install",
+            "permissions",
+            "start",
+            "status",
+            "stop",
+        ],
+        nargs="?",
+        default="install",
+    )
+    parser.add_argument(
+        "--profile", type=Path, default=Path.home() / ".config/mailbridge/personal"
+    )
+    args = parser.parse_args()
+    p = args.profile.expanduser().resolve()
+    if p.is_relative_to(ROOT):
+        parser.error("Keep your private profile outside the source folder")
+    try:
+        if args.action.startswith("desktop"):
+            if not sys.stdin.isatty():
+                parser.error("Use an interactive terminal")
+            if args.action == "desktop":
+                if p.exists():
+                    parser.error("Profile exists; use desktop-permissions")
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                print(
+                    "Local stdio: use only trusted clients. Mail can reach your AI provider."
+                )
+                user, password, options = setup.prompt()
+                setup.create(p, user, password, 18121, choose(set()), **options)
+            else:
+                data = setup.profile(p)
+                setup.configure(
+                    p, choose({k for k in setup.FEATURES if data[k] == "true"})
+                )
+            print("Restart the desktop client with these settings:")
+            print(client_settings(p))
+            return
+        if (
+            os.getenv("DOCKER_HOST")
+            or os.getenv("DOCKER_CONTEXT")
+            or subprocess.check_output(
+                [
+                    "docker",
+                    "context",
+                    "inspect",
+                    "--format",
+                    "{{.Endpoints.docker.Host}}",
+                ],
+                text=True,
+            )
+            .strip()
+            .startswith("unix://")
+            is False
+        ):
+            parser.error(
+                "Use a local Unix socket Docker context without host or context overrides"
+            )
+        if args.action in ("install", "permissions") and not sys.stdin.isatty():
+            parser.error("Use an interactive terminal")
+        if args.action == "install":
+            if p.exists():
+                parser.error("Profile already exists; use start or permissions")
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            print(
+                "Mail returned to an assistant may reach its AI provider. Use only approved clients."
+            )
+            user, password, options = setup.prompt()
+            port = int(input("Local port [18121]: ") or 18121)
+            setup.create(p, user, password, port, choose(set()), **options)
+        elif args.action == "permissions":
+            data = setup.profile(p)
+            current = {k for k in setup.FEATURES if data[k] == "true"}
+            print("Current optional grants:", ", ".join(sorted(current)) or "none")
+            setup.configure(p, choose(current))
+        elif args.action in ("status", "stop"):
+            compose(p, "ps" if args.action == "status" else "stop")
+            return
+        apply(p)
+        print(f"Local endpoint: http://127.0.0.1:{setup.profile(p)['LOCAL_PORT']}/mcp")
+        print(
+            f"Client bearer file: {p / 'client-token'} (keep private). Mailbox login not tested."
+        )
+    except subprocess.CalledProcessError:
+        parser.error(
+            "Docker command failed. A saved profile may remain. If changing permissions, stop the service until you can run start successfully."
+        )
+    except (OSError, ValueError, getpass.GetPassWarning):
+        parser.error(
+            "Check Docker, profile ownership, account format, port and permission dependencies. Do not share credentials."
+        )
+
+
+if __name__ == "__main__":
+    main()

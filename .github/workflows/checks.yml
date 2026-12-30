@@ -1,0 +1,57 @@
+name: Offline checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Install and list tools with made-up credentials
+        run: |
+          set -eu
+          profile="$RUNNER_TEMP/fixture"
+          python -c 'from mailbridge.setup import create; from pathlib import Path; import sys; create(Path(sys.argv[1]),"demo@example.invalid","fixture",48121,set())' "$profile"
+          python -m mailbridge.control start --profile "$profile"
+          python examples/discover.py "$profile/client-token" 48121
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:48121/mcp)" = 401
+          python -m mailbridge.control stop --profile "$profile"
+      - name: Draft, edit and restart with networking off
+        run: |
+          set -eu
+          docker build -q -t mailbridge:ci .
+          docker volume create mailbridge-ci
+          for step in first restart; do
+            docker run --rm --network none --read-only --cap-drop ALL \
+              --security-opt no-new-privileges -v mailbridge-ci:/data \
+              -v "$PWD/tests:/checks:ro" -e PYTHONPATH=/app \
+              -e MAIL_ADDRESS=fixture@example.invalid -e ALLOW_COMPOSE=true \
+              -e ALLOW_DIRECT_SEND=false mailbridge:ci \
+              python /checks/offline_server.py "$step"
+          done

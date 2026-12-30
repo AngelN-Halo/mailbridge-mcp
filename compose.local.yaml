@@ -1,0 +1,32 @@
+services:
+  mailbridge:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - ${ACCOUNT_FILE:?Use account wizard}
+    environment:
+      AUDIT_DB: /data/audit.db
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8000"
+      MCP_TRANSPORT: streamable-http
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:?Choose a unique port}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    pids_limit: 64
+    volumes:
+      - mailbridge-audit:/data
+    # Checks the HTTP listener and database, not provider connectivity.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  mailbridge-audit:

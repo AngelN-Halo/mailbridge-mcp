@@ -1,0 +1,23 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.db
+*.db-*
+*.sqlite*
+data/
+
+# local backups
+*.before-*
+client-token
+*.env
+compose.override.*
+*.tar.gz

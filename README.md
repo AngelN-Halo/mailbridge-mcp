@@ -1,0 +1,134 @@
+# MailBridge MCP
+
+Let your AI assistant search your email and write drafts, while you stay the one who presses Send.
+
+MailBridge is a small server you run on your own computer. It connects an assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) to one mailbox over IMAP. New setups start read-only. If you allow drafting, finished messages land in your normal Drafts folder, where you can review, edit and send them from the mail app you already use.
+
+> **Early preview (0.1.0).** The test suite covers all four provider choices against a simulated mail server. This multi-provider version hasn't been tested with live accounts yet, so start with a mailbox you can afford to experiment with. See [what has been tested](#what-has-been-tested).
+
+## What it can do
+
+- Search and read mail without marking it as read.
+- List, download and pull text from attachments (plain text, PDF and Word).
+- Write new messages, replies and forwards with headings, tables, colors, links, signatures and embedded images.
+- Revise a draft as many times as you like before saving it to your mailbox.
+- Star, copy, move, archive and trash messages, if you turn those on.
+
+Setups created with the included tools can't send email. There's no permanent delete.
+
+## Before you connect a mailbox
+
+- **Your assistant sees what it reads.** Mail returned by MailBridge can be sent to your AI provider. Only use accounts and assistants you're allowed to use together.
+- **Your password is stored without encryption** in a file that only your user account can open. Use an app password when your provider offers one, so you can revoke it later.
+- **Email can contain instructions meant to trick an assistant.** Keep permissions as small as you can, and review every draft before you send it.
+
+Please read [Privacy](PRIVACY.md) and [Security](SECURITY.md) too. They're short.
+
+## Choose your provider
+
+| Provider | What to sign in with | Server |
+|---|---|---|
+| Yahoo Mail | Full address and a [Yahoo app password](https://en-global.help.yahoo.com/kb/SLN15241.html) | Set for you |
+| Apple iCloud Mail | An [app-specific password](https://support.apple.com/en-us/102654) | Set for you |
+| Mail-in-a-Box | Full address and mailbox password | Your server's hostname |
+| Other IMAP | Full address and mailbox password | Your provider's IMAP hostname |
+
+MailBridge only connects over verified TLS on port 993. Gmail and Microsoft 365 sign-in (OAuth) isn't supported yet. If your work or school blocks IMAP, please don't use this to get around that policy.
+
+## Set it up
+
+You'll need Linux and Python 3.12 or newer. macOS hasn't been tested, and Windows isn't supported.
+
+```sh
+git clone https://github.com/AngelN-Halo/mailbridge-mcp.git
+cd mailbridge-mcp
+```
+
+### Option A: desktop assistant, no Docker
+
+Choose this when your assistant can start a local command (stdio).
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m mailbridge.control desktop
+```
+
+The setup asks for your provider, address, password (hidden as you type) and permissions. It then prints a settings block to add to your assistant. That block contains file paths, not your password. Leave the folder where it is, because your assistant runs MailBridge from there.
+
+If you use Mail-in-a-Box and would rather type the password in a browser, run this on the same computer instead. It creates a read-only setup:
+
+```sh
+.venv/bin/python -m mailbridge.local_setup you@example.org box.example.org ~/.config/mailbridge/personal
+```
+
+### Option B: Docker with a local web address
+
+Choose this when your assistant connects to an HTTP address on the same computer. You'll need Docker Engine and a current Docker Compose.
+
+```sh
+python3 -m mailbridge.control
+```
+
+This builds the container and prints a local address and the location of an access token. The [Docker guide](docs/docker.md) covers managing, backing up and removing it.
+
+### Connect your assistant
+
+There are notes for [Claude Desktop](docs/claude-desktop.md), [Cursor](docs/cursor.md), [Hermes](docs/hermes.md) and [ChatGPT](docs/chatgpt.md).
+
+Try this first. It checks your settings without touching your mailbox:
+
+> Use only get_capabilities. Which permissions are turned on?
+
+Then test the sign-in without opening any mail:
+
+> Use only list_folders and show me the folder names.
+
+## Permissions
+
+| Preset | What it allows |
+|---|---|
+| `read` (default) | Search and read messages. Nothing can be changed or drafted. |
+| `assistant` | Adds HTML and attachments, plus drafts for new messages, replies and forwards. |
+| `organize` | Adds read and unread, stars, new folders, copy, move and archive. |
+| `custom` | Choose each permission yourself. This is the only way to turn on trash and bulk moves. |
+
+To change them later, run `.venv/bin/python -m mailbridge.control desktop-permissions` for Option A or `python3 -m mailbridge.control permissions` for Option B. Then restart your assistant.
+
+Add `--profile ~/.config/mailbridge/second` to the setup and management commands to keep another mailbox separate. Give each Docker setup its own port.
+
+## Write a formatted email
+
+With the `assistant` preset, you can ask for something like this:
+
+> Draft an email with a heading and a three-column comparison table. Show it to me before you save it to Drafts.
+
+The assistant can keep revising a local copy, then save it to your mailbox once. After that, make further changes in your mail app. The [tool reference](docs/tools.md) explains what formatting is allowed and how to embed images.
+
+## What has been tested
+
+| Check | Status |
+|---|---|
+| Automated tests, including saving formatted drafts and attachments over TLS to a simulated mail server | Passing |
+| Local stdio connection using the MCP Python SDK | Passing |
+| Docker install, sign-in token and tool listing with made-up credentials | Passing |
+| This version with live Yahoo, iCloud, Mail-in-a-Box or other accounts | Not yet |
+| Claude Desktop and Cursor | Not yet |
+| Independent security review | Not yet |
+
+An earlier Yahoo-only version of this code has saved real drafts to Yahoo Mail.
+
+Drafting needs a mail server that labels its Drafts folder and confirms saved messages (`SPECIAL-USE` and `UIDPLUS`). If a save can't be confirmed, check your Drafts folder before trying again, because the message may already be there. Folder names and search terms are limited to plain ASCII characters for now.
+
+## Development
+
+```sh
+.venv/bin/python -m pip install pytest
+.venv/bin/python -m pytest -q
+```
+
+The tests use made-up accounts and never contact a mail provider. They need the `openssl` command. Bug reports and pull requests are welcome, but please leave out real email, addresses, tokens and logs. Report security problems [privately](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). This is an independent project. It isn't affiliated with Yahoo, Apple, Mail-in-a-Box or any other provider, or with the other projects that share the MailBridge name.

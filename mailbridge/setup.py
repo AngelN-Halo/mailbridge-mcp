@@ -1,0 +1,264 @@
+"""Local, interactive account provisioning. No credentials enter MCP."""
+
+import argparse
+import getpass
+import os
+from pathlib import Path
+import re
+import secrets
+import sys
+import warnings
+
+FEATURES = (
+    "ALLOW_HTML_READ",
+    "ALLOW_ATTACHMENT_READ",
+    "ALLOW_ATTACHMENT_DOWNLOAD",
+    "ALLOW_REPLY",
+    "ALLOW_COMPOSE",
+    "ALLOW_FORWARD",
+    "ALLOW_SEND_ATTACHMENTS",
+    "ALLOW_MARK_READ",
+    "ALLOW_STAR",
+    "ALLOW_CREATE_FOLDER",
+    "ALLOW_COPY",
+    "ALLOW_MOVE",
+    "ALLOW_ARCHIVE",
+    "ALLOW_TRASH",
+    "ALLOW_BULK_MOVE",
+    "ALLOW_BULK_TRASH",
+)
+
+
+PRESETS = {
+    "read": set(),
+    "assistant": {
+        "ALLOW_HTML_READ",
+        "ALLOW_ATTACHMENT_READ",
+        "ALLOW_ATTACHMENT_DOWNLOAD",
+        "ALLOW_REPLY",
+        "ALLOW_COMPOSE",
+        "ALLOW_FORWARD",
+        "ALLOW_SEND_ATTACHMENTS",
+    },
+}
+PRESETS["organize"] = PRESETS["assistant"] | {
+    "ALLOW_MARK_READ",
+    "ALLOW_MOVE",
+    "ALLOW_STAR",
+    "ALLOW_COPY",
+    "ALLOW_ARCHIVE",
+    "ALLOW_CREATE_FOLDER",
+}
+
+
+def validate(features):
+    if set(features) - set(FEATURES):
+        raise ValueError("Unknown permission")
+    for key, required in {
+        "ATTACHMENT_DOWNLOAD": ["ATTACHMENT_READ"],
+        "ARCHIVE": ["MOVE"],
+        "TRASH": ["MOVE"],
+        "BULK_MOVE": ["MOVE"],
+        "BULK_TRASH": ["TRASH", "BULK_MOVE"],
+    }.items():
+        if "ALLOW_" + key in features and any(
+            "ALLOW_" + k not in features for k in required
+        ):
+            raise ValueError(f"{key} requires {', '.join(required)}")
+
+
+def profile(directory):
+    directory = directory.resolve()
+    p = directory / ".env"
+    for path in (directory, p, directory / "client-token"):
+        if (
+            path.is_symlink()
+            or path.stat().st_uid != os.getuid()
+            or path.stat().st_mode & 0o077
+        ):
+            raise ValueError("Use a private profile owned by this user")
+    rows = p.read_text().splitlines()
+    data = dict(line.split("=", 1) for line in rows)
+    if (
+        len(rows) != len(data)
+        or data.get("ACCOUNT_FILE") != str(p)
+        or not re.fullmatch(
+            "mailbridge-[a-f0-9]{16}", data.get("COMPOSE_PROJECT_NAME", "")
+        )
+        or data.get("ALLOW_DIRECT_SEND") != "false"
+        or data.get("DRAFT_STORAGE") != "native"
+        or any(data.get(k) not in ("true", "false") for k in FEATURES)
+        or not re.fullmatch("[A-Za-z0-9_-]{48}", data.get("MCP_BEARER_TOKEN", ""))
+        or data["MCP_BEARER_TOKEN"] != (directory / "client-token").read_text().strip()
+        or not 1024 <= int(data.get("LOCAL_PORT", 0)) <= 65535
+    ):
+        raise ValueError("Invalid wizard profile or mismatched client token")
+    from .providers import settings
+
+    settings(data)
+    selected = {k for k in FEATURES if data[k] == "true"}
+    validate(selected)
+    if (
+        data.get("MAIL_READ_ONLY") != read_only(selected)
+        or data.get("ALLOW_SAVE_DRAFTS") != "true"
+    ):
+        raise ValueError("Profile permission mismatch")
+    return data
+
+
+def read_only(features):
+    return str(
+        not set(features).difference(
+            {"ALLOW_HTML_READ", "ALLOW_ATTACHMENT_READ", "ALLOW_ATTACHMENT_DOWNLOAD"}
+        )
+    ).lower()
+
+
+def configure(directory, features):
+    import tempfile
+
+    validate(features)
+    data = profile(directory)
+    data["MAIL_READ_ONLY"] = read_only(features)
+    data.update({k: str(k in features).lower() for k in FEATURES})
+    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as tmp:
+        tmp.writelines(f"{k}={v}\n" for k, v in data.items())
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp.name, directory / ".env")
+
+
+def write_private(path, text):
+    with os.fdopen(
+        os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w"
+    ) as f:
+        f.write(text)
+
+
+def choose_provider():
+    from .providers import hostname
+
+    print("1 Yahoo Mail   2 Apple iCloud   3 Mail-in-a-Box   4 Other IMAP over TLS")
+    choice = input("Provider [1]: ").strip() or "1"
+    if choice not in ("1", "2", "3", "4"):
+        raise ValueError("Unknown provider")
+    provider = ("yahoo", "icloud", "mailinabox", "imap")[int(choice) - 1]
+    options = {"provider": provider}
+    if provider in ("mailinabox", "imap"):
+        host = hostname(input("Trusted IMAP server hostname (TLS port 993): ").strip())
+        if input(
+            f"Send mailbox login only to {host}:993 over verified TLS? [y/N] "
+        ).lower() not in ("y", "yes"):
+            raise SystemExit("Cancelled before collecting credentials.")
+        options["host"] = host
+    elif provider == "icloud":
+        options["apple_login"] = (
+            "full"
+            if input(
+                "Use full address for Apple IMAP login instead of short name? [y/N] "
+            ).lower()
+            in ("yes", "y")
+            else "short"
+        )
+    return options
+
+
+def prompt():
+    options = choose_provider()
+    user = input("Mailbox address: ").strip()
+    if options["provider"] in ("yahoo", "icloud"):
+        password = getpass.getpass(
+            "App-specific password, not your sign-in password (hidden): "
+        ).replace(" ", "")
+    else:
+        password = getpass.getpass("IMAP password for this mailbox (hidden): ")
+    return user, password, options
+
+
+def create(
+    directory,
+    username,
+    password,
+    port,
+    features,
+    *,
+    provider="yahoo",
+    host="",
+    apple_login="short",
+):
+    from .providers import settings as resolve
+    import base64
+
+    validate(features)
+    directory = directory.resolve()
+    if not re.fullmatch(r"[/A-Za-z0-9_.-]+", str(directory)):
+        raise ValueError("Use a simple private path without spaces")
+    if (
+        username != username.strip()
+        or not password
+        or len(password) > 512
+        or not password.isascii()
+        or not password.isprintable()
+    ):
+        raise ValueError("Use a valid mailbox and printable ASCII provider secret")
+    if not 1024 <= port <= 65535 or apple_login not in ("short", "full"):
+        raise ValueError("Invalid port or login format")
+    options = dict(
+        MAIL_PROVIDER=provider,
+        MAIL_HOST=host,
+        MAIL_ADDRESS=username,
+        APPLE_LOGIN=apple_login,
+    )
+    resolve(options)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+    token = secrets.token_urlsafe(36)
+    settings = dict(
+        COMPOSE_PROJECT_NAME="mailbridge-" + secrets.token_hex(8),
+        ACCOUNT_FILE=str(directory / ".env"),
+        LOCAL_PORT=port,
+        **options,
+        MAIL_PASSWORD_B64=base64.urlsafe_b64encode(password.encode()).decode(),
+        MCP_BEARER_TOKEN=token,
+        DRAFT_STORAGE="native",
+        ALLOW_SAVE_DRAFTS="true",
+        ALLOW_DIRECT_SEND="false",
+        MAIL_READ_ONLY=read_only(features),
+    )
+    settings.update({k: str(k in features).lower() for k in FEATURES})
+    write_private(
+        directory / ".env", "".join(f"{k}={v}\n" for k, v in settings.items())
+    )
+    write_private(directory / "client-token", token + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "directory", type=Path, help="New private directory outside the source tree"
+    )
+    args = parser.parse_args()
+    if not sys.stdin.isatty():
+        parser.error("Use an interactive terminal")
+    warnings.simplefilter("error", getpass.GetPassWarning)
+    username, password, options = prompt()
+    port = int(input("Unused loopback port [18121]: ") or 18121)
+    print(
+        "Basic search and reading are enabled. Prepared mail is saved in your Drafts folder; only you send in your mail app."
+    )
+    features = {
+        key
+        for key in FEATURES
+        if input(f"Enable {key[6:].replace('_', ' ').lower()}? [y/N] ").strip().lower()
+        == "y"
+    }
+    create(args.directory, username, password, port, features, **options)
+    print(
+        f"Created private profile. Start with docker compose -f compose.local.yaml --env-file {args.directory.resolve()}/.env up -d --build"
+    )
+    print(
+        f"Client: http://127.0.0.1:{port}/mcp • use client-token in the secure bearer field, never chat."
+    )
+
+
+if __name__ == "__main__":
+    main()
