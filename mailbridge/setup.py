@@ -60,8 +60,8 @@ PRESETS["organize"] = PRESETS["assistant"] | {
 
 
 def validate_provider(provider, features):
-    if provider == "microsoft" and read_only(features) != "true":
-        raise ValueError("Microsoft accounts are read-only for now")
+    if provider == "microsoft" and set(features) - READ_FEATURES - PRESETS["assistant"]:
+        raise ValueError("Microsoft accounts can read mail and save drafts only")
     if provider == "imap" and "ALLOW_CALENDAR_READ" in features:
         raise ValueError("Calendars aren't available for this provider yet")
 

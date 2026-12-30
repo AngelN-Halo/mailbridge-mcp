@@ -40,7 +40,7 @@ def graph():
 
 def open_imap():
     if graph():
-        raise ValueError('Microsoft accounts are read-only for now')
+        raise ValueError('Not available for Microsoft accounts yet: they can read mail and save drafts only')
     user, password = credentials()
     from .providers import settings
     provider = settings()

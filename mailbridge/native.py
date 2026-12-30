@@ -140,6 +140,8 @@ def save_native_draft(draft_id: str) -> dict:
         )
     outgoing._check(row)
     msg, raw = _wire(row)
+    if reader := mail.graph():
+        return _save_graph(reader, row, raw)
     name = folder()
     with reading._connection() as client:
         _record(row, "pending", "native_saving", str(msg["Message-ID"]))
@@ -160,6 +162,24 @@ def save_native_draft(draft_id: str) -> dict:
     return _receipt(draft_id, mid)
 
 
+def _save_graph(reader, row, raw):
+    msg = _parse(raw)
+    reader.ready(raw)
+    _record(row, "pending", "native_saving", str(msg["Message-ID"]))
+    try:
+        mid = reader.verify_draft(reader.save_draft(raw), msg)
+    except reader.Refused as exc:
+        _record(row, "native_saving", "pending", "refused")
+        raise ValueError(str(exc)) from None
+    except Exception as exc:
+        _record(row, "native_saving", "native_unknown", type(exc).__name__)
+        raise RuntimeError(
+            "Unconfirmed mailbox save; check Drafts. Do not retry or recreate."
+        ) from None
+    _record(row, "native_saving", "native_saved", mid)
+    return _receipt(row["id"], mid)
+
+
 def _wire(row, original_id=None):
     msg = outgoing.message(row, os.environ["MAIL_ADDRESS"].strip())
     if original_id:
@@ -175,6 +195,8 @@ def reconcile(draft_id):
     """Recover a receipt without writing anything to the mailbox."""
     outgoing._require("ALLOW_SAVE_DRAFTS")
     row = store.get_draft(draft_id, include_data=True)
+    if mail.graph():
+        raise ValueError("Check Drafts in Outlook")
     if row["state"] != "native_unknown":
         raise ValueError("Expected an uncertain save")
     with store.connect() as db:

@@ -62,10 +62,13 @@ def ask_calendar(current):
 
 def choose(current, provider=""):
     if provider == "microsoft":
-        print("Microsoft accounts are read-only for now: search and read, no changes.")
+        print("Microsoft accounts can read mail and save drafts. Nothing is ever sent.")
         features = set()
-        extra = "Also allow formatted text and attachments? [y/N] "
-        if input(extra).strip().lower() in ("y", "yes"):
+        drafts = "Allow saving drafts, formatted text and attachments? [y/N] "
+        extra = "Allow reading formatted text and attachments? [y/N] "
+        if input(drafts).strip().lower() in ("y", "yes"):
+            features |= setup.PRESETS["assistant"]
+        elif input(extra).strip().lower() in ("y", "yes"):
             features |= setup.READ_FEATURES - {"ALLOW_CALENDAR_READ"}
         return features | ask_calendar(current)
     print(
@@ -159,6 +162,7 @@ def main():
                     data["MS_CLIENT_ID"],
                     data["MS_TENANT"],
                     calendar=data["ALLOW_CALENDAR_READ"] == "true",
+                    drafts=data["MAIL_READ_ONLY"] == "false",
                 )
             else:
                 warnings.simplefilter("error", getpass.GetPassWarning)

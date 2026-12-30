@@ -1,8 +1,8 @@
 # Microsoft 365
 
-MailBridge can search and read Microsoft 365 mail, and read your calendar if you allow it. It can't save drafts, move mail or send yet. You sign in on Microsoft's own page, so MailBridge never sees your password.
+MailBridge can search and read Microsoft 365 mail. If you allow it, it can also save drafts to your Drafts folder and read your calendar. It can't move mail or send. You sign in on Microsoft's own page, so MailBridge never sees your password.
 
-Reading has been tested with one real Microsoft 365 mailbox. Personal accounts such as Outlook.com, Hotmail and Live need a different registration and haven't been tested.
+Reading has been tested with one real Microsoft 365 mailbox. Saving drafts is new and has only been tested against a simulated Microsoft service. Personal accounts such as Outlook.com, Hotmail and Live need a different registration and haven't been tested.
 
 ## Register MailBridge once
 
@@ -13,7 +13,7 @@ You or your organization's admin does this one time. If it's a work or school ac
 3. Copy the **Application (client) ID**. It isn't a secret. You don't need to create a client secret.
 4. Under **Authentication**, turn on **Allow public client flows** and save.
 5. Under **API permissions**, add **Microsoft Graph → Delegated permissions → Mail.Read**. Don't choose Application permissions, because those can cover every mailbox in the organization.
-6. If you want calendar reading, add **Calendars.Read** the same way.
+6. Add these the same way if you want them. **Mail.ReadWrite** is for saving drafts, and **Calendars.Read** is for calendar reading. Leave **Mail.Send** off, because MailBridge doesn't use it.
 7. Select **Grant admin consent**. People can then use MailBridge to read their own mail and calendar, but only after they sign in. Each permission should then show as **Granted**. If one doesn't, open MailBridge under **Enterprise applications → Permissions** and grant consent there.
 
 ## Connect a mailbox
@@ -34,6 +34,8 @@ To disconnect, remove MailBridge under your Microsoft account's app permissions,
 
 ## What's different from other providers
 
+- **Mail.ReadWrite** lets an app change or delete mail, but it doesn't include sending. MailBridge only uses it to create drafts.
+- A draft can hold about 2 MB of attachments. Add larger files in Outlook.
 - Search matches whole words in the sender, subject and body.
 - Searches combined with filters check the 250 most recent matches. The result says when there may be more.
 - Microsoft doesn't tell MailBridge which messages you've answered, and MailBridge doesn't detect newsletters here, so the digest leaves out those hints.

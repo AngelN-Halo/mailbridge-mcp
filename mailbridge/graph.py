@@ -1,4 +1,4 @@
-"""Read-only Microsoft Graph mail. Every mailbox request is a GET."""
+"""Microsoft Graph mail. Reads use GET. The only write creates a draft; nothing can send."""
 
 import base64
 import hashlib
@@ -22,7 +22,9 @@ LOGIN = "https://login.microsoftonline.com"
 GRAPH = "https://graph.microsoft.com/v1.0"
 SCOPE = "openid profile offline_access https://graph.microsoft.com/Mail.Read"
 CALENDAR = "openid profile offline_access https://graph.microsoft.com/Calendars.Read"
+WRITE = "openid profile offline_access https://graph.microsoft.com/Mail.ReadWrite"
 MAX_JSON = 8_000_000
+MAX_DRAFT = 4_000_000
 SCAN = 250
 AGAIN = "Sign in to Microsoft again with: python -m mailbridge.control sign-in"
 WELL_KNOWN = {
@@ -71,7 +73,7 @@ def _explain(reply):
         "AADSTS7000218": "Turn on 'Allow public client flows' for the app in Microsoft Entra",
         "AADSTS700016": "That application ID wasn't found in your organization",
         "AADSTS90002": "Microsoft doesn't recognize your organization's domain",
-        "AADSTS65001": "The app still needs approval in Microsoft Entra: Mail.Read for mail, Calendars.Read for calendars",
+        "AADSTS65001": "The app still needs approval in Microsoft Entra: Mail.Read for mail, Mail.ReadWrite for drafts, Calendars.Read for calendars",
         "AADSTS90094": "Your organization's admin has to approve the app first",
         "AADSTS530036": "Your organization blocks sign-in with a code",
         "AADSTS53003": "Your organization's security policy blocked this sign-in",
@@ -96,9 +98,19 @@ def _claims(token):
         ) from None
 
 
-def sign_in(address, client_id, tenant, say=print, pause=time.sleep, calendar=False):
+def sign_in(
+    address,
+    client_id,
+    tenant,
+    say=print,
+    pause=time.sleep,
+    calendar=False,
+    drafts=False,
+):
     """Sign in on Microsoft's page. Returns a renewable sign-in to encrypt."""
     scope = SCOPE + (" https://graph.microsoft.com/Calendars.Read" if calendar else "")
+    if drafts:
+        scope += " https://graph.microsoft.com/Mail.ReadWrite"
     with _http() as client:
         start = _post(
             client, tenant, "devicecode", dict(client_id=client_id, scope=scope)
@@ -610,6 +622,106 @@ def attachment(message_id, attachment_id, limit):
             mime = (part.get("contentType") or "application/octet-stream").lower()
             return _filename(part), mime, data
     raise ValueError("Unknown attachment_id")
+
+
+# --- Drafts
+
+
+class Refused(ValueError):
+    """Microsoft clearly said no, so nothing was created."""
+
+
+def ready(raw):
+    """Check size and permission before the draft is marked as being saved."""
+    if len(base64.b64encode(raw)) > MAX_DRAFT:
+        raise ValueError(
+            "Microsoft drafts can hold about 2 MB of attachments here. Use smaller files, or add them in Outlook"
+        )
+    with _http() as client:
+        _token(client, scope=WRITE)
+
+
+def save_draft(raw):
+    """Create one draft. Never retried, except when Microsoft rejects the sign-in outright."""
+    body = base64.b64encode(raw)
+    with _http() as client:
+        for fresh in (False, True):
+            headers = {
+                "Authorization": "Bearer " + _token(client, fresh, WRITE),
+                "Content-Type": "text/plain",
+                "Prefer": 'IdType="ImmutableId"',
+            }
+            reply = client.post(f"{GRAPH}/me/messages", content=body, headers=headers)
+            if reply.status_code != 401:
+                break
+    if reply.status_code == 201:
+        return reply.json()["id"]
+    if reply.status_code in (400, 401, 403, 413, 429):
+        raise Refused(
+            {
+                401: f"Your Microsoft sign-in has ended. {AGAIN}",
+                403: "Microsoft refused to save it. The app needs approved Mail.ReadWrite permission",
+                413: "Microsoft says this draft is too large",
+                429: "Microsoft is limiting requests. Try again in a few minutes",
+            }.get(reply.status_code, "Microsoft couldn't read this draft")
+        )
+    raise RuntimeError("Draft save not confirmed")
+
+
+def _letters(markup):
+    """Visible letters and digits only, because Outlook rewrites the markup around them."""
+    from html import unescape
+
+    markup = re.sub(r"(?is)<(head|style)\b.*?</\1>", "", markup)
+    return "".join(c for c in unescape(re.sub(r"<[^>]*>", "", markup)) if c.isalnum())
+
+
+def verify_draft(message_id, msg):
+    """Read the saved draft back and compare it with what was sent."""
+
+    def people(values):
+        rows = [(v or {}).get("emailAddress") or {} for v in values or []]
+        return sorted(str(p.get("address", "")).casefold() for p in rows)
+
+    def wanted(key):
+        return sorted(
+            a.addr_spec.casefold()
+            for header in msg.get_all(key, [])
+            for a in header.addresses
+        )
+
+    item = _body(message_id)
+    body = item.get("body") or {}
+    rich = msg.get_body(("html",))
+    sent = rich or msg.get_body(("plain",))
+    ours, saved = sent.get_content(), body.get("content") or ""
+    if rich:
+        ours, saved = _letters(ours), _letters(saved)
+    else:
+        ours, saved = ("".join(c for c in t if c.isalnum()) for t in (ours, saved))
+    files = sorted(
+        hashlib.sha256(p.get_payload(decode=True)).hexdigest()
+        for p in msg.walk()
+        if p.get_filename()
+    )
+    stored = []
+    if files or item.get("hasAttachments"):
+        for part in _attachments(message_id):
+            path = f"/attachments/{quote(part['id'], safe='')}/$value"
+            data = _get(_path(message_id, path), raw=True)
+            stored.append(hashlib.sha256(data).hexdigest())
+    if (
+        not item.get("isDraft")
+        or _clean(item.get("subject")) != _clean(msg["Subject"])
+        or people(item.get("toRecipients")) != wanted("To")
+        or people(item.get("ccRecipients")) != wanted("Cc")
+        or people(item.get("bccRecipients")) != wanted("Bcc")
+        or (body.get("contentType") == "html") != bool(rich)
+        or ours != saved
+        or files != sorted(stored)
+    ):
+        raise ValueError("Draft contents not verified")
+    return message_id
 
 
 # --- Calendar

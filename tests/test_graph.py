@@ -8,7 +8,17 @@ from urllib.parse import unquote
 
 import httpx
 import pytest
-from mailbridge import control, graph, mail, native, providers, reading, server, setup
+from mailbridge import (
+    control,
+    graph,
+    mail,
+    native,
+    outgoing,
+    providers,
+    reading,
+    server,
+    setup,
+)
 
 ADDRESS = "fixture@example.org"
 CLIENT = "11111111-2222-3333-4444-555555555555"
@@ -52,6 +62,9 @@ class Fake:
         self.pending = 1
         self.who = ADDRESS
         self.override = None
+        self.write = False
+        self.reply = None
+        self.change = lambda item: item
         self.messages = [
             item(SECOND, "Budget", 20, isRead=True, hasAttachments=True),
             item(FIRST, "Hello", 10, flag={"flagStatus": "flagged"}),
@@ -81,7 +94,10 @@ class Fake:
         self.seen.append((request.method, url.host, path, dict(url.params)))
         if url.host == "login.microsoftonline.com":
             return self.login(path, dict(httpx.QueryParams(request.content.decode())))
-        assert url.host == "graph.microsoft.com" and request.method == "GET"
+        assert url.host == "graph.microsoft.com"
+        if request.method == "POST":
+            return self.save(path, request)
+        assert request.method == "GET"
         assert "ImmutableId" in request.headers["Prefer"]
         if self.override:
             reply, self.override = self.override, None
@@ -89,11 +105,65 @@ class Fake:
         assert request.headers["Authorization"].startswith("Bearer access-")
         return self.mail(path.removeprefix("/v1.0/me/"), dict(url.params))
 
+    def save(self, path, request):
+        """What Outlook does with an uploaded draft, close enough to test against."""
+        import email
+        import email.policy
+
+        assert self.write and path == "/v1.0/me/messages"
+        assert request.headers["Content-Type"] == "text/plain"
+        if self.reply:
+            if isinstance(self.reply, Exception):
+                raise self.reply
+            return self.reply
+        raw = base64.b64decode(request.content, validate=True)
+        msg = email.message_from_bytes(raw, policy=email.policy.default)
+
+        def who(key):
+            return [
+                person(a.display_name, a.addr_spec)
+                for h in msg.get_all(key, [])
+                for a in h.addresses
+            ]
+
+        rich = msg.get_body(("html",))
+        text = (rich or msg.get_body(("plain",))).get_content()
+        if rich:
+            text = (
+                f"<html><head><style>p {{x}}</style></head><body>{text}</body></html>"
+            )
+        files = [p for p in msg.walk() if p.get_filename()]
+        self.files = [
+            {
+                "id": f"saved-{i}=",
+                "name": p.get_filename(),
+                "contentType": p.get_content_type(),
+                "size": 1,
+                "isInline": False,
+                "data": p.get_payload(decode=True),
+            }
+            for i, p in enumerate(files)
+        ]
+        saved = item(
+            f"saved-draft-{len(self.messages)}=",
+            str(msg["Subject"]),
+            30,
+            isDraft=True,
+            toRecipients=who("To"),
+            ccRecipients=who("Cc"),
+            bccRecipients=who("Bcc"),
+            hasAttachments=bool(files),
+            body={"contentType": "html" if rich else "text", "content": text},
+        )
+        saved["replyHeader"] = str(msg["In-Reply-To"] or "")
+        self.messages.insert(0, self.change(saved))
+        return httpx.Response(201, json=dict(id=saved["id"]))
+
     def login(self, path, form):
         assert path.startswith("/example.org/") and form["client_id"] == CLIENT
-        assert "Mail.Read" in form.get(
-            "scope", "Mail.Read"
-        ) and "Write" not in form.get("scope", "")
+        scope = form.get("scope", "Mail.Read")
+        assert "Mail.Read" in scope and "Send" not in scope
+        assert "Write" not in scope or self.write
         if path.endswith("devicecode"):
             return httpx.Response(
                 200,
@@ -167,9 +237,17 @@ class Fake:
             return httpx.Response(404, json={})
         mid, _, rest = path.removeprefix("messages/").partition("/")
         if rest == "attachments":
-            return ok(dict(value=self.files))
+            return ok(
+                dict(
+                    value=[
+                        {k: v for k, v in f.items() if k != "data"} for f in self.files
+                    ]
+                )
+            )
         if rest.endswith("$value"):
-            return httpx.Response(200, content=b"hello")
+            fid = rest.split("/")[1]
+            data = next(f.get("data", b"hello") for f in self.files if f["id"] == fid)
+            return httpx.Response(200, content=data)
         if mid == DRAFT:
             return ok(item(DRAFT, "Draft", 5, isDraft=True))
         return ok(next(m for m in self.messages if m["id"] == mid))
@@ -234,7 +312,7 @@ def test_wizard(fake, tmp_path, monkeypatch, capsys):
     p = tmp_path / "new"
     monkeypatch.setattr(sys, "argv", ["x", "desktop", "--profile", str(p)])
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    answers = iter(["6", ADDRESS, CLIENT, "y", "y"])
+    answers = iter(["6", ADDRESS, CLIENT, "n", "y", "y"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     control.main()
     data = setup.profile(p)
@@ -384,24 +462,146 @@ def test_next_page_must_stay_with_microsoft(box):
         graph._folders()
 
 
-def test_changes_are_impossible(box, tmp_path):
-    with pytest.raises(ValueError, match="read-only"):
+def test_only_reading_and_drafts_are_possible(box, tmp_path):
+    with pytest.raises(ValueError, match="Microsoft"):
         mail.open_imap()
-    with pytest.raises(ValueError, match="read-only"):
-        setup.configure(box.profile, {"ALLOW_COMPOSE"})
-    with pytest.raises(ValueError, match="read-only"):
-        setup.create(
-            tmp_path / "x",
-            ADDRESS,
-            "r",
-            48121,
-            {"ALLOW_MOVE"},
-            provider="microsoft",
-            client_id=CLIENT,
-            tenant="example.org",
-        )
+    for grant in ("ALLOW_MOVE", "ALLOW_MARK_READ", "ALLOW_STAR", "ALLOW_TRASH"):
+        with pytest.raises(ValueError):
+            setup.configure(box.profile, {grant})
     server.list_messages()
     assert {m for m, host, *_ in box.seen if host == "graph.microsoft.com"} == {"GET"}
+
+
+def test_drafts_need_permission(box):
+    with pytest.raises(ValueError, match="ALLOW_COMPOSE"):
+        outgoing.draft_message(["a@example.org"], "Hi", "text")
+    assert not [s for s in box.seen if s[0] == "POST" and s[1] == "graph.microsoft.com"]
+
+
+@pytest.fixture
+def drafts(box, monkeypatch):
+    setup.configure(box.profile, setup.PRESETS["assistant"])
+    for k, v in setup.profile(box.profile).items():
+        monkeypatch.setenv(k, v)
+    box.write = True
+    box.saves = lambda: [
+        s for s in box.seen if s[0] == "POST" and s[1] == "graph.microsoft.com"
+    ]
+    return box
+
+
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\nfake").decode()
+
+
+def test_formatted_draft_with_files(drafts):
+    result = outgoing.draft_message(
+        ["a@example.org"],
+        "Zoë’s plan",
+        cc=["c@example.org"],
+        bcc=["b@example.org"],
+        html="<h1 style='color:#165c52'>Plan &amp; notes</h1><img src='cid:logo' alt='Logo'>",
+        attachments=[
+            dict(
+                filename="logo.png", mime="image/png", data_base64=PNG, inline_id="logo"
+            ),
+            dict(filename="a.txt", mime="text/plain", data_base64="aGk="),
+        ],
+    )
+    assert result["state"] == "native_saved" and len(drafts.saves()) == 1
+    saved = native.get_native_draft(result["message_id"])
+    assert saved["subject"] == "Zoë’s plan" and "b@example.org" in saved["bcc"]
+    again = native.save_native_draft(result["draft_id"])
+    assert again["message_id"] == result["message_id"] and len(drafts.saves()) == 1
+
+
+def test_replies_and_forwards(drafts):
+    server.draft_reply(FIRST, html="<p>Thanks</p>")
+    saved = drafts.messages[0]
+    assert (
+        saved["subject"] == "Re: Hello"
+        and saved["replyHeader"] == "<message-one@example.org>"
+    )
+    assert saved["toRecipients"][0]["emailAddress"]["address"] == "zoe@example.org"
+    outgoing.draft_forward(
+        FIRST, ["a@example.org"], html="<p>See this</p>", preserve_formatting=True
+    )
+    assert "there" in drafts.messages[0]["body"]["content"]
+    assert len(drafts.saves()) == 2
+
+
+@pytest.mark.parametrize(
+    "code,words", [(403, "Mail.ReadWrite"), (429, "few minutes"), (401, "sign-in")]
+)
+def test_refused_draft_can_be_tried_again(drafts, code, words):
+    drafts.reply = httpx.Response(code, json={})
+    with pytest.raises(RuntimeError, match=words):
+        outgoing.draft_message(["a@example.org"], "Hi", "text")
+    key = outgoing.list_drafts()["drafts"][0]
+    assert key["state"] == "pending"
+    drafts.reply = None
+    assert native.save_native_draft(key["id"])["state"] == "native_saved"
+
+
+@pytest.mark.parametrize(
+    "problem", [httpx.ReadTimeout("x"), httpx.Response(500), httpx.Response(504)]
+)
+def test_uncertain_save_is_never_repeated(drafts, problem):
+    drafts.reply = problem
+    with pytest.raises(RuntimeError, match="native_unknown"):
+        outgoing.draft_message(["a@example.org"], "Hi", "text")
+    assert len(drafts.saves()) == 1
+    drafts.reply = None
+    with pytest.raises(ValueError, match="Check the mailbox"):
+        native.save_native_draft(outgoing.list_drafts()["drafts"][0]["id"])
+    assert len(drafts.saves()) == 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        dict(isDraft=False),
+        dict(subject="Other"),
+        dict(toRecipients=[person("", "evil@example.org")]),
+        dict(bccRecipients=[]),
+        dict(body={"contentType": "html", "content": "<p>Changed</p>"}),
+    ],
+)
+def test_saved_copy_must_match(drafts, change):
+    drafts.change = lambda saved: {**saved, **change}
+    with pytest.raises(RuntimeError, match="native_unknown"):
+        outgoing.draft_message(
+            ["a@example.org"], "Hi", html="<p>Text</p>", bcc=["b@example.org"]
+        )
+
+
+def test_large_draft_is_stopped_first(drafts):
+    big = base64.b64encode(b"x" * 3_000_000).decode()
+    with pytest.raises(RuntimeError, match="2 MB"):
+        outgoing.draft_message(
+            ["a@example.org"],
+            "Hi",
+            "text",
+            attachments=[
+                dict(filename="a.bin", mime="application/octet-stream", data_base64=big)
+            ],
+        )
+    assert (
+        not drafts.saves() and outgoing.list_drafts()["drafts"][0]["state"] == "pending"
+    )
+
+
+def test_microsoft_cannot_send(drafts):
+    row = outgoing.draft_message(["a@example.org"], "Hi", "text", stage_only=True)
+    for call in (outgoing.send_draft, server.send_reply):
+        with pytest.raises(ValueError, match="Sending disabled"):
+            call(row["draft_id"])
+    assert not server.get_capabilities()["send"] and server.get_capabilities()["drafts"]
+    source = Path(graph.__file__).read_text()
+    assert (
+        "Mail.Send" not in source
+        and "sendMail" not in source
+        and source.count("/me/messages") == 1
+    )
 
 
 @pytest.mark.parametrize(

@@ -148,6 +148,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail: replies, forwards, stars, copy, trash, bulk moves, undo and the full-address sign-in name
 - [ ] Personal Gmail: replies, forwards, stars, copy, trash, bulk moves and undo
+- [ ] Microsoft 365: saving drafts, replies and forwards
 - [ ] Microsoft 365: staying signed in over time
 - [ ] Calendars: real events on Mail-in-a-Box, and repeating and all-day events on iCloud and Gmail
 - [ ] Personal Outlook.com

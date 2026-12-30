@@ -32,7 +32,7 @@ Please read [Privacy](PRIVACY.md) and [Security](SECURITY.md) too. They're short
 | Yahoo Mail | Full address and a [Yahoo app password](https://en-global.help.yahoo.com/kb/SLN15241.html) | Set for you |
 | Apple iCloud Mail | An [app-specific password](https://support.apple.com/en-us/102654) | Set for you |
 | Personal Gmail | A [Google app password](https://support.google.com/accounts/answer/185833), which needs 2-Step Verification | Set for you |
-| Microsoft 365 (read-only) | Your normal Microsoft sign-in page, after a [one-time app registration](docs/microsoft.md) | Set for you |
+| Microsoft 365 | Your normal Microsoft sign-in page, after a [one-time app registration](docs/microsoft.md) | Set for you |
 | Mail-in-a-Box | Full address and mailbox password | Your server's hostname |
 | Other IMAP | Full address and mailbox password | Your provider's IMAP hostname |
 
@@ -125,7 +125,7 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 | Real Mail-in-a-Box account | Reading, formatted drafts, replies, forwards, attachments, moving and archiving worked. |
 | Real iCloud account | Reading, PDF text, a formatted draft, archiving and moving worked. |
 | Real personal Gmail account | Reading, PDF text, a formatted draft, archiving and moving back worked. |
-| Real Microsoft 365 account | Reading, search, attachments and staying signed in after a restart worked. It's read-only for now. |
+| Real Microsoft 365 account | Reading, search, attachments and staying signed in after a restart worked. Saving drafts has only been tested against a simulated service. |
 | Other real IMAP accounts | Planned |
 | Claude Desktop and Cursor | Planned |
 | Independent security review | Not yet |
