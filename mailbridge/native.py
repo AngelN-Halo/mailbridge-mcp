@@ -38,8 +38,12 @@ def native_mode():
 def auto_save(key):
     try:
         return save_native_draft(key)
-    except Exception:
+    except Exception as exc:
         state = store.get_draft(key)["state"]
+        if state == "pending" and isinstance(exc, ValueError):
+            raise RuntimeError(
+                f"Not saved to the mailbox: {exc}. Draft {key} is kept locally; use save_native_draft to try again. Do not recreate."
+            ) from None
         raise RuntimeError(
             f"Draft {key} state {state}; check the mailbox and local status before proceeding. Do not recreate or resend."
         ) from None

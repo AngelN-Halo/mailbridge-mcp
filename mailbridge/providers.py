@@ -89,10 +89,22 @@ def special(role):
     if role != "Drafts" and os.getenv("MAIL_PROVIDER", "yahoo") == "yahoo":
         return role
     candidates = []
+    names = set()
     for folder in reading.list_folders()["folders"]:
         flags = {f.lower() for f in folder["flags"]}
-        if "\\" + role.lower() in flags and r"\noselect" not in flags:
+        if r"\noselect" in flags:
+            continue
+        names.add(folder["name"])
+        if "\\" + role.lower() in flags:
             candidates.append(folder["name"])
+    if not candidates and os.getenv("MAIL_PROVIDER") == "icloud":
+        # Apple doesn't label Drafts or Archive, but its folder names are fixed.
+        name = "Deleted Messages" if role == "Trash" else role
+        if name not in names:
+            raise ValueError(
+                f"This iCloud mailbox has no {name} folder yet. Open icloud.com/mail once, then try again"
+            )
+        return name
     if len(candidates) != 1:
         raise ValueError(f"Cannot uniquely identify {role} on this server")
     return candidates[0]

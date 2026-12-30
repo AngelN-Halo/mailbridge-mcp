@@ -205,3 +205,47 @@ def test_no_ambient_send(monkeypatch):
     assert not server.get_capabilities()["send"]
     with pytest.raises(ValueError, match="disabled"):
         server.send_reply("id")
+
+
+def _folders(monkeypatch, provider, *rows):
+    from mailbridge import reading
+
+    monkeypatch.setenv("MAIL_PROVIDER", provider)
+    listed = [{"name": n, "flags": f} for n, f in rows]
+    monkeypatch.setattr(reading, "list_folders", lambda: {"folders": listed})
+
+
+def test_icloud_folders_without_labels(monkeypatch):
+    from mailbridge.providers import special
+
+    rows = [("INBOX", []), ("Drafts", []), ("Archive", []), ("Deleted Messages", [r"\Trash"])]
+    _folders(monkeypatch, "icloud", *rows)
+    assert [special(r) for r in ("Drafts", "Archive", "Trash")] == ["Drafts", "Archive", "Deleted Messages"]
+    _folders(monkeypatch, "imap", *rows)
+    with pytest.raises(ValueError, match="uniquely"):
+        special("Drafts")
+
+
+def test_icloud_label_wins_and_new_mailbox_is_explained(monkeypatch):
+    from mailbridge.providers import special
+
+    _folders(monkeypatch, "icloud", ("Drafts", []), ("Real", [r"\Drafts"]))
+    assert special("Drafts") == "Real"
+    for rows in ([("INBOX", [r"\Noinferiors"])], [("Drafts", [r"\Noselect"])]):
+        _folders(monkeypatch, "icloud", *rows)
+        with pytest.raises(ValueError, match="icloud.com/mail"):
+            special("Drafts")
+
+
+def test_draft_failure_says_why_when_nothing_was_saved(monkeypatch):
+    from mailbridge import native, store
+
+    def fail(key):
+        raise ValueError("open icloud.com/mail once")
+
+    monkeypatch.setattr(native, "save_native_draft", fail)
+    for state, shown in (("pending", True), ("native_unknown", False)):
+        monkeypatch.setattr(store, "get_draft", lambda key, state=state: {"state": state})
+        with pytest.raises(RuntimeError) as caught:
+            native.auto_save("abc")
+        assert ("icloud.com/mail" in str(caught.value)) is shown

@@ -58,6 +58,22 @@ A larger self-hosted model then did both jobs right on the first try, in about 4
 
 Later, the smaller model moved, archived and returned a message correctly. Asked for a reply and a forward, it got the reply right but forwarded the wrong message without its PDF.
 
+## Live: iCloud Mail
+
+Tested December 30, 2026 with MailBridge 0.1.0, using a new iCloud account and an app-specific password.
+
+| What was tried | Result |
+|---|---|
+| Signing in over verified TLS | Worked with the short sign-in name (the part before the @) |
+| Listing folders and checking permissions | Worked |
+| Finding and reading one formatted message | Worked, and it stayed unread |
+| Pulling text from its PDF attachment | Worked |
+| Finding the Drafts folder | Not yet. The new mailbox only had an Inbox. |
+
+**Fixed:** iCloud doesn't label its Drafts folder the way other servers do, so MailBridge now looks for Apple's folder name. If the folder doesn't exist yet, it asks you to open [iCloud Mail](https://www.icloud.com/mail) once.
+
+**Known limit:** iCloud doesn't announce support for `MOVE`, so MailBridge refuses to move, archive or trash iCloud mail for now. Saving a draft hasn't been tried live yet.
+
 ## Automated
 
 These run on every change, on Python 3.12 and 3.14:
@@ -73,7 +89,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 
 - [ ] Yahoo with this version: reading messages, then saving drafts
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
-- [ ] iCloud Mail, including both sign-in name formats
+- [ ] iCloud Mail: saving drafts, moving mail and the full-address sign-in name
 - [ ] Another IMAP provider
 - [ ] Formatted drafts opened in each provider's own mail app (done for Mail-in-a-Box)
 - [ ] Replies, attachments and embedded images on the other providers

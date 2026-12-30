@@ -114,7 +114,8 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 | Docker install, sign-in token and tool listing with made-up credentials | Passing |
 | Reading, searching and saving drafts with a real Yahoo mailbox | Worked in the Yahoo-only version this grew out of. This version has signed in and listed folders so far. |
 | Real Mail-in-a-Box account | Reading, formatted drafts, replies, forwards, attachments, moving and archiving worked. |
-| Real iCloud or other IMAP accounts | Planned |
+| Real iCloud account | Sign-in, reading and PDF text worked. Drafts are next. Moving mail isn't supported yet. |
+| Other real IMAP accounts | Planned |
 | Claude Desktop and Cursor | Planned |
 | Independent security review | Not yet |
 
