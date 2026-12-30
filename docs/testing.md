@@ -6,7 +6,9 @@ There are three kinds of testing here, and they don't prove the same thing. **Au
 
 ## Live: Yahoo Mail
 
-These ran between November 30 and December 28, 2026, on the Yahoo-only version that MailBridge grew out of. The two share most of their mail and drafting code, but MailBridge has new sign-in, provider and folder handling. That's why the checks need to be repeated before we call Yahoo tested in MailBridge.
+These ran between November 30 and December 28, 2026, on the Yahoo-only version that MailBridge grew out of. The two share most of their mail and drafting code, but MailBridge has new sign-in, provider and folder handling, so these checks need to be repeated.
+
+That has started. On December 30, 2026, MailBridge itself signed in to a real Yahoo mailbox, listed its folders and hid the drafting and trash tools under the `read` preset. No messages were opened. Reading and drafts haven't been repeated yet.
 
 | What was tried | Result |
 |---|---|
@@ -69,7 +71,7 @@ These run on every change, on Python 3.12 and 3.14:
 
 Each live test starts read-only: check the permissions, sign in, then list folders. Drafts come next, using made-up messages in a mailbox set aside for testing.
 
-- [ ] Yahoo with this version, using a separate test account
+- [ ] Yahoo with this version: reading messages, then saving drafts
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail, including both sign-in name formats
 - [ ] Another IMAP provider

@@ -112,7 +112,7 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 | Automated tests, including saving formatted drafts and attachments over TLS to a simulated mail server | Passing |
 | Local stdio connection using the MCP Python SDK | Passing |
 | Docker install, sign-in token and tool listing with made-up credentials | Passing |
-| Reading, searching and saving drafts with a real Yahoo mailbox | Worked in the Yahoo-only version this grew out of. To be repeated with this one. |
+| Reading, searching and saving drafts with a real Yahoo mailbox | Worked in the Yahoo-only version this grew out of. This version has signed in and listed folders so far. |
 | Real Mail-in-a-Box account | Reading, formatted drafts, replies, forwards, attachments, moving and archiving worked. |
 | Real iCloud or other IMAP accounts | Planned |
 | Claude Desktop and Cursor | Planned |
