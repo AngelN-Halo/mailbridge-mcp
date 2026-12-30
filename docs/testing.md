@@ -44,7 +44,9 @@ The reading and drafting checks were also run through Hermes Agent with Qwen3.5 
 - **Reading:** it got the message list, the attachment and the summary right on the first try, in about a minute.
 - **Drafting:** the first try used a wrong input name and gave up. The second put HTML in the plain-text field, saved it, and reported success. The third worked.
 
-MailBridge now names inputs it doesn't recognize, and refuses HTML in the plain-text field. Smaller models can still say something worked when it didn't, so check the draft yourself.
+After those tries, MailBridge was changed. It now names inputs it doesn't recognize, and refuses HTML in the plain-text field. Smaller models can still say something worked when it didn't, so check the draft yourself.
+
+A larger self-hosted model then did both jobs right on the first try, in about 40 seconds each. It ran after the two fixes and was given the message IDs, so this isn't an exact comparison.
 
 ## Automated
 
