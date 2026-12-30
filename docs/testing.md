@@ -77,6 +77,23 @@ Tested December 30, 2026 with MailBridge 0.1.0, using a new iCloud account and a
 
 Replies, forwards, sending attachments, stars, copy, trash, bulk moves and undo haven't been tried live here yet.
 
+## Live: Gmail
+
+Tested December 30, 2026 with the code after MailBridge 0.1.1, using a new personal Gmail account with 2-Step Verification and an app password.
+
+| What was tried | Result |
+|---|---|
+| Signing in over verified TLS, listing folders and checking permissions | Worked |
+| Finding and reading one formatted message | Worked, and it stayed unread |
+| Pulling text from its PDF attachment | Worked |
+| Saving a formatted HTML message to Drafts | Worked. The saved copy kept its heading, color, table and list. How it looks in a mail app hasn't been checked. |
+| Archiving a message | Worked. It left the Inbox and stayed in All Mail. |
+| Moving it back to the Inbox | Worked |
+
+Gmail keeps every message in All Mail, even after you move it back to the Inbox. MailBridge expects that.
+
+Replies, forwards, sending attachments, stars, copy, trash, bulk moves and undo haven't been tried live here yet. Google Workspace accounts haven't been tried at all.
+
 ## Automated
 
 These run on every change, on Python 3.12 and 3.14:
@@ -93,7 +110,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Yahoo with this version: replies, forwards and organizing mail
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail: replies, forwards, stars, copy, trash, bulk moves, undo and the full-address sign-in name
-- [ ] Personal Gmail with an app password: reading, drafts, archiving and moving back
+- [ ] Personal Gmail: replies, forwards, stars, copy, trash, bulk moves and undo
 - [ ] Another IMAP provider
 - [ ] Formatted drafts opened in each provider's own mail app (done for Yahoo, Mail-in-a-Box and iCloud)
 - [ ] Replies, attachments and embedded images on the other providers
