@@ -19,7 +19,7 @@ with httpx.Client(trust_env=False) as c:
         return rpc('tools/call',name=name,arguments=arguments)
     assert rpc('initialize',protocolVersion='2025-06-18',clientInfo={'name':'offline','version':'1'},capabilities={})['serverInfo']['name']=='MailBridge'
     tools=rpc('tools/list')['tools']
-    assert len(tools)==39
+    assert len(tools)==43
     assert tool('trash_message',message_id='invalid')['isError']
     assert tool('draft_message',to=['invalid'],subject='QA',body='test')['isError']
     def payload(result):

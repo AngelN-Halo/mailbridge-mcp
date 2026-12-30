@@ -58,3 +58,8 @@ jobs:
               -e ALLOW_DIRECT_SEND=false mailbridge:ci \
               python /checks/offline_server.py "$step"
           done
+      - name: Read calendar events with networking off
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges -v "$PWD/tests:/checks:ro" \
+            -e PYTHONPATH=/app mailbridge:ci python /checks/container_calendar.py
