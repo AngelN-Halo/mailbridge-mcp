@@ -121,7 +121,7 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 
 The [testing notes](docs/testing.md) list what worked with Yahoo, one problem we haven't explained yet, and what we plan to test next.
 
-Drafting needs a mail server that labels its Drafts folder and confirms saved messages (`SPECIAL-USE` and `UIDPLUS`). If a save can't be confirmed, check your Drafts folder before trying again, because the message may already be there. Folder names and search terms are limited to plain ASCII characters for now.
+Drafting needs a mail server that labels its Drafts folder and confirms saved messages (`SPECIAL-USE` and `UIDPLUS`). iCloud doesn't label its folder, so MailBridge looks for Apple's folder name instead. If a save can't be confirmed, check your Drafts folder before trying again, because the message may already be there. Folder names and search terms are limited to plain ASCII characters for now.
 
 ## Development
 
