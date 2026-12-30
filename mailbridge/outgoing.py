@@ -45,6 +45,7 @@ def _validate(payload, subject, body):
 def _create(kind, to, subject, body, cc, bcc, html, mid='', refs='', attachments=None, quote=None, stage_only=False, formatted_quote=None):
     payload = dict(kind=kind, to=to, cc=cc or [], bcc=bcc or [],
                    html=_clean(html), sender=os.getenv('MAIL_ADDRESS', '').strip())
+    rich.check_plain(body)
     if payload['html'] and not body:
         body = rich.text(payload['html'])
     if quote is not None:
@@ -158,6 +159,8 @@ def update_draft(draft_id: str, body: str | None = None, subject: str | None = N
                    bcc=row.get('bcc', []) if bcc is None else bcc,
                    attachments=row.get('attachments', []) if attachments is None else _freeze(attachments),
                    html=row.get('html') if html is None else _clean(html))
+    if body is not None:
+        rich.check_plain(body)
     if html and body is None:
         body = rich.text(payload['html'])
     if body is not None and html is None and row.get('html'):

@@ -216,3 +216,14 @@ def test_message_id_does_not_reveal_computer_name(monkeypatch):
     _, raw = native._wire(store.get_draft(row["draft_id"], include_data=True))
     assert b"private-laptop" not in raw
     assert native._parse(raw)["Message-ID"].endswith("@example.invalid>")
+
+
+@pytest.mark.parametrize(
+    "body", ["<html><body><h1>Hi</h1></body></html>", " <!DOCTYPE html><p>Hi</p>", "<h2>Hi</h2><p>x</p>\n"]
+)
+def test_markup_in_plain_body_is_redirected(body):
+    with pytest.raises(ValueError, match="html input"):
+        out.draft_message(TO, "Hi", body, stage_only=True)
+    row = out.draft_message(TO, "Hi", "Use <b> for bold, 3 < 5", stage_only=True)
+    with pytest.raises(ValueError, match="html input"):
+        out.update_draft(row["draft_id"], body=body)

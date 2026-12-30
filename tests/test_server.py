@@ -105,3 +105,17 @@ class ServerSecurityTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_unknown_inputs_are_named_not_ignored():
+    import asyncio
+
+    import pytest
+    from mcp.server.fastmcp.exceptions import ToolError
+
+    call = server.mcp.call_tool(
+        'draft_message', {'to': ['a@example.org'], 'subject': 'x', 'body_html': '<b>x</b>'}
+    )
+    with pytest.raises(ToolError) as caught:
+        asyncio.run(call)
+    assert 'body_html' in str(caught.value) and 'stage_only' in str(caught.value)

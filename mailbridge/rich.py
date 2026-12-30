@@ -165,3 +165,13 @@ def check_image(cid, mime, data):
         signatures.get(mime, ())
     ):
         raise ValueError("Use a simple inline_id and matching PNG, JPEG or GIF data")
+
+
+def check_plain(body):
+    """Catch a common assistant mistake: markup sent as plain text shows as code."""
+    if re.match(r"\s*<(?:!doctype html|html|body)\b", body, re.I) or re.fullmatch(
+        r"\s*<(?:h[1-6]|p|div|table)\b[^>]*>.*</[a-z0-9]+>\s*", body, re.I | re.S
+    ):
+        raise ValueError(
+            "Body is plain text but contains HTML. Put the markup in the html input and leave body out"
+        )
