@@ -303,3 +303,32 @@ def test_nonpersistent_uids(org, box):
     with pytest.raises(ValueError, match='UIDNOTSTICKY'):
         org.move_message(IDS[0], 'Work')
     assert not box.writes
+
+
+def test_icloud_moves_without_announcing_it(org, box, monkeypatch):
+    """iCloud accepts MOVE unannounced and omits the SEARCH line when nothing matches."""
+    monkeypatch.setenv('MAIL_PROVIDER', 'icloud')
+    box.capabilities = ('UIDPLUS',)
+    real = box.uid
+
+    def uid(command, *args):
+        status, data = real(command, *args)
+        return status, [None] if command == 'SEARCH' and data == [b''] else data
+
+    box.uid = uid
+    moved = org.move_message(IDS[0], 'Work')
+    assert moved['message_id'] == mail.encode_id('Work', '10', 7)
+    assert statuses() == ['started', 'completed']
+    with pytest.raises(ValueError, match='refresh'):
+        org.move_message(IDS[0], 'Work')
+    box.capabilities = ()
+    with pytest.raises(ValueError, match='UIDPLUS'):
+        org.move_message(IDS[1], 'Work')
+
+
+def test_empty_search_without_reply():
+    class Client:
+        def uid(self, *args):
+            return 'OK', [None]
+
+    assert mail.search_uids(Client(), ['ALL']) == []

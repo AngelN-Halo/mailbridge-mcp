@@ -83,6 +83,8 @@ def _persistent(client):
 def _verify(client, uids, *criteria, absent=False):
     _persistent(client)
     status, data = client.uid('SEARCH', None, 'UID', ','.join(uids), *criteria)
+    if status == 'OK' and data == [None]:
+        data = [b'']  # some servers send no SEARCH line when nothing matches
     if status != 'OK' or not data or len(data) != 1 or not isinstance(data[0], bytes):
         raise ValueError('Invalid UID search response')
     if sorted(data[0].decode('ascii').split()) != ([] if absent else sorted(uids)):
@@ -132,7 +134,10 @@ def _prepare(client, action, source, validity, uids, destination, writable=True)
         _require('ALLOW_ARCHIVE')
     command = 'COPY' if action == 'copy_message' else 'MOVE'
     required = {'UIDPLUS'} if command == 'COPY' else {'MOVE', 'UIDPLUS'}
-    if not required.issubset(client.capabilities):
+    supported = set(client.capabilities)
+    if os.getenv('MAIL_PROVIDER') == 'icloud':
+        supported.add('MOVE')  # iCloud accepts it without announcing it
+    if not required.issubset(supported):
         raise ValueError(f'Requires native {command} with UIDPLUS; no fallback')
     if source.lower() == destination.lower():
         raise ValueError('Destination must differ from source')
