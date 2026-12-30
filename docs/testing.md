@@ -107,7 +107,7 @@ Tested December 30, 2026 with the code released as MailBridge 0.1.2, using a rea
 | Reading one formatted message and pulling text from its PDF | Worked |
 | Listing the conversation it belongs to | Worked |
 | Trying to create a draft with read-only permission | Refused, as it should be |
-| Saving a formatted draft and a reply, with the code after 0.1.3 | Worked. Both were read back and matched, and the reply stayed in the original conversation. The number of sent messages didn't change. How they look in Outlook hasn't been checked. |
+| Saving a formatted draft and a reply, with the code released as 0.1.4 | Worked. Both were read back and matched, and the reply stayed in the original conversation. The number of sent messages didn't change, and a person confirmed both looked right in Outlook. |
 
 **Fixed:** a library was writing web addresses to MailBridge's log, including search words for Microsoft 365. Versions 0.1.2 and 0.1.3 are affected. If your assistant keeps logs, you may want to clear them after updating.
 
@@ -156,7 +156,7 @@ Each live test starts read-only: check the permissions, sign in, then list folde
 - [ ] Calendars: real events on Mail-in-a-Box, and repeating and all-day events on iCloud and Gmail
 - [ ] Personal Outlook.com
 - [ ] Another IMAP provider
-- [ ] Formatted drafts opened in each provider's own mail app (done for Yahoo, Mail-in-a-Box and iCloud)
+- [ ] Formatted drafts opened in each provider's own mail app (done for Yahoo, Mail-in-a-Box, iCloud and Microsoft 365)
 - [ ] Replies, attachments and embedded images on the other providers
 - [ ] Stars, copy, move, archive, trash and undo
 - [ ] Find the cause of the unconfirmed read changes
