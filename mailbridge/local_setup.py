@@ -26,7 +26,7 @@ def form(address, host, error=False):
         + f"""<h1>Set up read-only access</h1><p>MailBridge will be able to read this mailbox. It can’t change mail or send anything.</p>
 <dl><dt>Mailbox</dt><dd>{escape(address)}</dd><dt>Mail server (TLS port 993)</dt><dd>{escape(host)}</dd></dl>
 <form method=post autocomplete=off>{warning}<label for=p>Mailbox password</label><input id=p type=password name=password maxlength=512 required autocomplete=off aria-describedby=note>
-<div id=note class=note><strong>Your password is saved without encryption.</strong> It goes in a file only your account on this computer can open.</div><button>Save read-only profile</button></form></main></html>"""
+<div id=note class=note><strong>Your password is encrypted before it’s saved.</strong> MailBridge unlocks it automatically, so anyone who can use your account on this computer could too.</div><button>Save read-only profile</button></form></main></html>"""
     )
 
 

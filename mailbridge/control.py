@@ -8,13 +8,13 @@ from pathlib import Path
 import subprocess
 import sys
 import warnings
-from . import setup
+from . import setup, vault
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def compose(directory, *args):
-    setup.profile(directory)
+    data = setup.profile(directory)
     env = {
         k: v
         for k, v in os.environ.items()
@@ -23,6 +23,8 @@ def compose(directory, *args):
         )
         and k not in {"ACCOUNT_FILE", "LOCAL_PORT"}
     }
+    if "KEY_FILE" in data:
+        env["MAIL_KEY"] = vault.read_key(data["KEY_FILE"])
     argv = [
         "docker",
         "compose",
@@ -97,6 +99,7 @@ def main():
         choices=[
             "desktop",
             "desktop-permissions",
+            "encrypt",
             "install",
             "permissions",
             "start",
@@ -114,6 +117,14 @@ def main():
     if p.is_relative_to(ROOT):
         parser.error("Keep your private profile outside the source folder")
     try:
+        if args.action == "encrypt":
+            if setup.encrypt(p):
+                print(
+                    "The saved sign-in is now encrypted. Older copies and backups still hold the previous version, so replace the app password if anyone else may have one. Restart MailBridge."
+                )
+            else:
+                print("The saved sign-in is already encrypted.")
+            return
         if args.action.startswith("desktop"):
             if not sys.stdin.isatty():
                 parser.error("Use an interactive terminal")

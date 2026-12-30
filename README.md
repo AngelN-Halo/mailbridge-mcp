@@ -19,7 +19,7 @@ Setups created with the included tools can't send email. There's no permanent de
 ## Before you connect a mailbox
 
 - **Your assistant sees what it reads.** Mail returned by MailBridge can be sent to your AI provider. Only use accounts and assistants you're allowed to use together.
-- **Your password is stored without encryption** in a file that only your user account can open. Use an app password when your provider offers one, so you can revoke it later.
+- **Your password is encrypted, but MailBridge can unlock it by itself.** That protects a copied profile folder. It doesn't protect you from someone who can already use your account on this computer. Use an app password when your provider offers one, so you can revoke it later.
 - **Email can contain instructions meant to trick an assistant.** Keep permissions as small as you can, and review every draft before you send it.
 
 Please read [Privacy](PRIVACY.md) and [Security](SECURITY.md) too. They're short.
@@ -68,7 +68,9 @@ If you use Mail-in-a-Box and would rather type the password in a browser, run th
 Choose this when your assistant connects to an HTTP address on the same computer. You'll need Docker Engine and a current Docker Compose.
 
 ```sh
-python3 -m mailbridge.control
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m mailbridge.control
 ```
 
 This builds the container and prints a local address and the location of an access token. The [Docker guide](docs/docker.md) covers managing, backing up and removing it.
@@ -94,7 +96,9 @@ Then test the sign-in without opening any mail:
 | `organize` | Adds read and unread, stars, new folders, copy, move and archive. |
 | `custom` | Choose each permission yourself. This is the only way to turn on trash and bulk moves. |
 
-To change them later, run `.venv/bin/python -m mailbridge.control desktop-permissions` for Option A or `python3 -m mailbridge.control permissions` for Option B. Then restart your assistant.
+To change them later, run `.venv/bin/python -m mailbridge.control desktop-permissions` for Option A or `.venv/bin/python -m mailbridge.control permissions` for Option B. Then restart your assistant.
+
+**Upgrading from 0.1.1 or earlier?** Your setup keeps working, but its password isn't encrypted until you run `.venv/bin/python -m mailbridge.control encrypt` and restart. Older copies and backups still hold the old version, so consider replacing the app password afterward.
 
 Add `--profile ~/.config/mailbridge/second` to the setup and management commands to keep another mailbox separate. Give each Docker setup its own port.
 

@@ -9,15 +9,19 @@ MailBridge runs on your computer. There's no MailBridge account, hosted service 
 
 ## What stays on your computer
 
-- **Your profile folder** holds your mailbox password and an access token. The password is base64 encoded, which is **not encryption**. The files are set so only your user account can open them.
+- **Your profile folder** holds your encrypted mailbox password and an access token, which isn't encrypted. Only your user account can open the files.
+- **A separate key** in `~/.local/share/mailbridge/keys` unlocks the password, so MailBridge can start on its own. Someone who gets both the key and the profile can read the password. A backup of your whole home folder contains both.
+- **Docker** also keeps the key and the encrypted password in the container's settings, where anyone who can control Docker can read them.
 - **A local database** keeps draft text, copies of attachments used in drafts, and a history of changes. It isn't encrypted, and it can outlast changes you make in your mailbox.
 - **An optional digest file** contains senders and subjects from recent mail.
 
-Use an encrypted disk, and keep the profile folder out of synced folders, shared backups and code repositories. Nothing is deleted automatically.
+Setups made with 0.1.1 or earlier stay unencrypted until you run the `encrypt` command in the [README](README.md#permissions).
+
+Use an encrypted disk, and keep the profile and key folders out of synced folders, shared backups and code repositories. Nothing is deleted automatically.
 
 ## Stopping completely
 
 1. Remove MailBridge from your assistant.
 2. Stop the service if you use Docker.
 3. Revoke the app password with your mail provider.
-4. Delete the profile folder, and the Docker volume if you have one.
+4. Delete the profile folder and its key (the `KEY_FILE` line in the profile's `.env` shows where it is), and the Docker volume if you have one.

@@ -9,6 +9,8 @@ services:
       MCP_HOST: 0.0.0.0
       MCP_PORT: "8000"
       MCP_TRANSPORT: streamable-http
+      # Set by mailbridge.control from the key file kept outside the profile.
+      MAIL_KEY: ${MAIL_KEY:-}
     ports:
       - "127.0.0.1:${LOCAL_PORT:?Choose a unique port}:8000"
     read_only: true

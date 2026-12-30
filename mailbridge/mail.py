@@ -20,7 +20,10 @@ class LargeMessage(ValueError):
 def credentials():
     user = os.environ.get('MAIL_ADDRESS', '').strip()
     password = os.environ.get('MAIL_PASSWORD', '')
-    if 'MAIL_PASSWORD_B64' in os.environ:
+    if os.environ.get('MAIL_SECRET'):
+        from . import vault
+        password = vault.unlock(os.environ['MAIL_SECRET'], vault.current_key(), os.environ)
+    elif 'MAIL_PASSWORD_B64' in os.environ:  # profiles made before 0.1.2
         password=base64.b64decode(os.environ['MAIL_PASSWORD_B64'], altchars=b'-_',validate=True).decode('ascii')
     if not user or not password:
         raise ValueError('Mailbox credentials missing')

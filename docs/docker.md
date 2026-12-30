@@ -1,9 +1,11 @@
 # Run MailBridge with Docker
 
-The installer needs Python 3.12 or newer, Docker Engine 28 or newer, and a Docker Compose version that supports `--wait`. The container brings its own Python. Run everything from the project folder as your normal user, with Docker on the same computer.
+The installer needs Python 3.12 or newer, Docker Engine 28 or newer, and a Docker Compose version that supports `--wait`. Run everything from the project folder as your normal user, with Docker on the same computer.
 
 ```sh
-python3 -m mailbridge.control
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m mailbridge.control
 ```
 
 The first build downloads Docker and Python packages. The installer checks that the service is running, but it doesn't sign in to your mailbox.
@@ -11,11 +13,13 @@ The first build downloads Docker and Python packages. The installer checks that 
 ## Everyday commands
 
 ```sh
-python3 -m mailbridge.control status
-python3 -m mailbridge.control permissions
-python3 -m mailbridge.control stop
-python3 -m mailbridge.control start
+.venv/bin/python -m mailbridge.control status
+.venv/bin/python -m mailbridge.control permissions
+.venv/bin/python -m mailbridge.control stop
+.venv/bin/python -m mailbridge.control start
 ```
+
+Always start MailBridge with these commands, not `docker compose up`, so it gets the key that unlocks your sign-in.
 
 Changing permissions keeps your account, token and drafts. If the change fails, run `stop`, because the old permissions may still be active. Fix the problem, then run `start`.
 
@@ -28,8 +32,6 @@ Changing permissions keeps your account, token and drafts. If the change fails, 
 The token isn't your mailbox password. Never paste either one into a chat. You can check the connection without contacting your mail provider:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python examples/discover.py ~/.config/mailbridge/personal/client-token 18121
 ```
 
@@ -43,7 +45,7 @@ python3 -m venv .venv
 
 ## Back up, upgrade and remove
 
-Stop the service first. Then back up both the profile folder (`~/.config/mailbridge/personal`) and the Docker volume whose name ends in `mailbridge-audit`. Both contain private information. To upgrade, make that backup, run `git pull`, then `start`.
+Stop the service first. Then back up the profile folder (`~/.config/mailbridge/personal`) and the Docker volume whose name ends in `mailbridge-audit`. Keep the sign-in key in `~/.local/share/mailbridge/keys` in a different backup, because the two together unlock your mailbox password. Without the key you'd have to enter the password again. To upgrade, make that backup, run `git pull`, then `start`.
 
 To remove the container but keep your data:
 

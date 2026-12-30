@@ -40,6 +40,9 @@ jobs:
           python -c 'from mailbridge.setup import create; from pathlib import Path; import sys; create(Path(sys.argv[1]),"demo@example.invalid","fixture",48121,set())' "$profile"
           python -m mailbridge.control start --profile "$profile"
           python examples/discover.py "$profile/client-token" 48121
+          grep -q '^MAIL_SECRET=v1' "$profile/.env"
+          name="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' "$profile/.env")"
+          docker exec "$name-mailbridge-1" python -c 'from mailbridge import mail; assert mail.credentials()[1] == "fixture"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:48121/mcp)" = 401
           python -m mailbridge.control stop --profile "$profile"
       - name: Draft, edit and restart with networking off

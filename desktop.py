@@ -15,11 +15,13 @@ def main():
     directory = Path(sys.argv[1]).resolve()
     config = setup.profile(directory)
     for key in list(os.environ):
-        if key.startswith(("MAIL_", "ALLOW_", "MCP_", "APPLE_", "FASTMCP_")):
+        if key.startswith(("MAIL_", "ALLOW_", "MCP_", "APPLE_", "FASTMCP_", "MS_", "KEY_FILE")):
             del os.environ[key]
     allowed = {
         "MAIL_ADDRESS",
         "MAIL_PASSWORD_B64",
+        "MAIL_SECRET",
+        "KEY_FILE",
         "MAIL_PROVIDER",
         "MAIL_HOST",
         "APPLE_LOGIN",
@@ -29,7 +31,7 @@ def main():
         "ALLOW_DIRECT_SEND",
         *setup.FEATURES,
     }
-    os.environ.update({k: config[k] for k in allowed})
+    os.environ.update({k: config[k] for k in allowed if k in config})
     os.environ["AUDIT_DB"] = str(directory / "desktop.db")
     from mailbridge import store, server
 

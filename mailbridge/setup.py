@@ -8,6 +8,7 @@ import re
 import secrets
 import sys
 import warnings
+from . import vault
 
 FEATURES = (
     "ALLOW_HTML_READ",
@@ -91,8 +92,14 @@ def profile(directory):
         or not re.fullmatch("[A-Za-z0-9_-]{48}", data.get("MCP_BEARER_TOKEN", ""))
         or data["MCP_BEARER_TOKEN"] != (directory / "client-token").read_text().strip()
         or not 1024 <= int(data.get("LOCAL_PORT", 0)) <= 65535
+        or ("MAIL_SECRET" in data) == ("MAIL_PASSWORD_B64" in data)
+        or ("MAIL_SECRET" in data) != ("KEY_FILE" in data)
     ):
         raise ValueError("Invalid wizard profile or mismatched client token")
+    if "KEY_FILE" in data:
+        key = Path(data["KEY_FILE"])
+        if not key.is_absolute() or key.resolve().is_relative_to(directory):
+            raise ValueError("Keep the sign-in key outside the profile")
     from .providers import settings
 
     settings(data)
@@ -115,12 +122,41 @@ def read_only(features):
 
 
 def configure(directory, features):
-    import tempfile
-
     validate(features)
     data = profile(directory)
     data["MAIL_READ_ONLY"] = read_only(features)
     data.update({k: str(k in features).lower() for k in FEATURES})
+    _replace(directory, data)
+
+
+def replace_secret(directory, secret):
+    """Encrypt a new sign-in for an existing profile, checking it before saving."""
+    data = profile(directory)
+    data.pop("MAIL_PASSWORD_B64", None)
+    if "KEY_FILE" not in data:
+        data["KEY_FILE"] = str(vault.new_key(data["COMPOSE_PROJECT_NAME"]))
+    key = vault.read_key(data["KEY_FILE"])
+    data["MAIL_SECRET"] = vault.lock(secret, key, data)
+    if vault.unlock(data["MAIL_SECRET"], key, data) != secret:
+        raise ValueError("Encryption check failed; nothing was changed")
+    _replace(directory, data)
+
+
+def encrypt(directory):
+    """Convert a profile made before 0.1.2. Returns False when already encrypted."""
+    import base64
+
+    data = profile(directory)
+    if "MAIL_SECRET" in data:
+        return False
+    raw = base64.b64decode(data["MAIL_PASSWORD_B64"], altchars=b"-_", validate=True)
+    replace_secret(directory, raw.decode("ascii"))
+    return True
+
+
+def _replace(directory, data):
+    import tempfile
+
     with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as tmp:
         tmp.writelines(f"{k}={v}\n" for k, v in data.items())
         tmp.flush()
@@ -191,7 +227,6 @@ def create(
     apple_login="short",
 ):
     from .providers import settings as resolve
-    import base64
 
     validate(features)
     directory = directory.resolve()
@@ -214,14 +249,17 @@ def create(
         APPLE_LOGIN=apple_login,
     )
     resolve(options)
+    name = "mailbridge-" + secrets.token_hex(8)
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+    key = vault.new_key(name)
     token = secrets.token_urlsafe(36)
     settings = dict(
-        COMPOSE_PROJECT_NAME="mailbridge-" + secrets.token_hex(8),
+        COMPOSE_PROJECT_NAME=name,
         ACCOUNT_FILE=str(directory / ".env"),
         LOCAL_PORT=port,
         **options,
-        MAIL_PASSWORD_B64=base64.urlsafe_b64encode(password.encode()).decode(),
+        MAIL_SECRET=vault.lock(password, vault.read_key(key), options),
+        KEY_FILE=str(key),
         MCP_BEARER_TOKEN=token,
         DRAFT_STORAGE="native",
         ALLOW_SAVE_DRAFTS="true",
@@ -257,7 +295,7 @@ def main():
     }
     create(args.directory, username, password, port, features, **options)
     print(
-        f"Created private profile. Start with docker compose -f compose.local.yaml --env-file {args.directory.resolve()}/.env up -d --build"
+        f"Created private profile. Start with python3 -m mailbridge.control start --profile {args.directory.resolve()}"
     )
     print(
         f"Client: http://127.0.0.1:{port}/mcp • use client-token in the secure bearer field, never chat."
