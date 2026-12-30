@@ -23,7 +23,7 @@ These ran between November 30 and December 28, 2026, on the Yahoo-only version t
 
 ## Live: Mail-in-a-Box
 
-Tested December 30, 2026 with MailBridge 0.1.0 and the two fixes below, using the local stdio connection and a test mailbox on Mail-in-a-Box v78. It started with the `read` preset. HTML, attachment text and composing were turned on later.
+Tested December 30, 2026 with MailBridge 0.1.0 and the fixes described below, using the local stdio connection and a test mailbox on Mail-in-a-Box v78. It started with the `read` preset. HTML, attachment text and composing were turned on later.
 
 | What was tried | Result |
 |---|---|
@@ -34,8 +34,14 @@ Tested December 30, 2026 with MailBridge 0.1.0 and the two fixes below, using th
 | Listing and reading three messages, including HTML | Worked. All three stayed unread. |
 | Pulling text from a PDF attachment | Worked |
 | Saving a formatted HTML message to Drafts | Worked. The saved copy was read back and kept its heading, colors, table and list. A person opened the drafts and confirmed the formatting looked right. |
+| Saving a reply with an embedded image and an attached file | Worked, and it stayed linked to the original message |
+| Saving a forward with its PDF and original formatting | Worked. The PDF was identical to the original. |
+| Creating a folder, moving a message, archiving it and moving it back | Failed at first, then worked after a fix. The inbox ended up exactly as it started. |
+| Trying to trash or send without permission | Refused |
 
-Replies, forwards, sending attachments, embedded images and organizing mail haven't been tried live here yet.
+**Fixed:** some servers announce that they can move mail only after you sign in, and MailBridge was checking before that. Moving and archiving would have failed on any server that works this way.
+
+Stars, copy, trash, bulk moves and undo haven't been tried live here yet.
 
 ### With a local AI model
 
@@ -47,6 +53,8 @@ The reading and drafting checks were also run through Hermes Agent with Qwen3.5 
 After those tries, MailBridge was changed. It now names inputs it doesn't recognize, and refuses HTML in the plain-text field. Smaller models can still say something worked when it didn't, so check the draft yourself.
 
 A larger self-hosted model then did both jobs right on the first try, in about 40 seconds each. It ran after the two fixes and was given the message IDs, so this isn't an exact comparison.
+
+Later, the smaller model moved, archived and returned a message correctly. Asked for a reply and a forward, it got the reply right but forwarded the wrong message without its PDF.
 
 ## Automated
 
@@ -62,11 +70,11 @@ These run on every change, on Python 3.12 and 3.14:
 Each live test starts read-only: check the permissions, sign in, then list folders. Drafts come next, using made-up messages in a mailbox set aside for testing.
 
 - [ ] Yahoo with this version, using a separate test account
-- [ ] Mail-in-a-Box: replies, forwards and organizing mail
+- [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail, including both sign-in name formats
 - [ ] Another IMAP provider
 - [ ] Formatted drafts opened in each provider's own mail app (done for Mail-in-a-Box)
-- [ ] Replies, attachments and embedded images
+- [ ] Replies, attachments and embedded images on the other providers
 - [ ] Stars, copy, move, archive, trash and undo
 - [ ] Find the cause of the unconfirmed read changes
 - [ ] Claude Desktop and Cursor

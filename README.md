@@ -4,7 +4,7 @@ Let your AI assistant search your email and write drafts, while you stay the one
 
 MailBridge is a small server you run on your own computer. It connects an assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) to one mailbox over IMAP. New setups start read-only. If you allow drafting, finished messages land in your normal Drafts folder, where you can review, edit and send them from the mail app you already use.
 
-> **Early preview (0.1.0).** MailBridge grew out of a Yahoo-only version that has been used with a real Yahoo mailbox. This multi-provider version has read mail and saved drafts on a real Mail-in-a-Box server. Everything else has only been tested against a simulated mail server so far. Start with a mailbox you can afford to experiment with. See [what has been tested](#what-has-been-tested).
+> **Early preview (0.1.0).** MailBridge grew out of a Yahoo-only version that has been used with a real Yahoo mailbox. This multi-provider version has read, drafted and moved mail on a real Mail-in-a-Box server. Everything else has only been tested against a simulated mail server so far. Start with a mailbox you can afford to experiment with. See [what has been tested](#what-has-been-tested).
 
 ## What it can do
 
@@ -113,7 +113,7 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 | Local stdio connection using the MCP Python SDK | Passing |
 | Docker install, sign-in token and tool listing with made-up credentials | Passing |
 | Reading, searching and saving drafts with a real Yahoo mailbox | Worked in the Yahoo-only version this grew out of. To be repeated with this one. |
-| Real Mail-in-a-Box account | Reading mail, PDF text and saving a formatted draft worked. |
+| Real Mail-in-a-Box account | Reading, formatted drafts, replies, forwards, attachments, moving and archiving worked. |
 | Real iCloud or other IMAP accounts | Planned |
 | Claude Desktop and Cursor | Planned |
 | Independent security review | Not yet |

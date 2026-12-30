@@ -165,3 +165,27 @@ def test_roundtrip(tmp_path, monkeypatch, provider, endpoint, formatted):
         finally:
             server.shutdown()
             worker.join(4)
+
+
+def test_uses_features_announced_after_sign_in(monkeypatch):
+    """Dovecot lists MOVE and UIDPLUS only once the user has signed in."""
+    import imaplib
+    from mailbridge import mail
+
+    class Client:
+        def __init__(self, *args, **kwargs):
+            self.signed_in = False
+            self.capabilities = ("IMAP4REV1",)
+
+        def login(self, user, password):
+            self.signed_in = True
+
+        def capability(self):
+            extra = b" move UIDPLUS" if self.signed_in else b""
+            return "OK", [b"IMAP4rev1" + extra]
+
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", Client)
+    monkeypatch.setenv("MAIL_PROVIDER", "yahoo")
+    monkeypatch.setenv("MAIL_ADDRESS", "fixture@example.invalid")
+    monkeypatch.setenv("MAIL_PASSWORD", "synthetic")
+    assert {"MOVE", "UIDPLUS"} <= set(mail.open_imap().capabilities)

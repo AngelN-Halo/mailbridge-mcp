@@ -9,6 +9,7 @@ def test_icloud(monkeypatch):
     monkeypatch.setenv("MAIL_ADDRESS", "fixture@me.com")
     monkeypatch.setenv("MAIL_PASSWORD", "synthetic")
     with patch.object(mail.imaplib, "IMAP4_SSL") as factory:
+        factory.return_value.capability.return_value = ("OK", [b"IMAP4rev1"])
         mail.open_imap()
         assert factory.call_args.args == ("imap.mail.me.com", 993)
         factory.return_value.login.assert_called_once_with("fixture", "synthetic")

@@ -34,6 +34,10 @@ def open_imap():
     client = imaplib.IMAP4_SSL(provider.host, 993, ssl_context=ssl.create_default_context(), timeout=30)
     try:
         client.login(provider.login, password)
+        # Many servers announce MOVE and UIDPLUS only after sign-in.
+        status, data = client.capability()
+        if status == 'OK' and data and data[0]:
+            client.capabilities = tuple(data[0].decode('ascii', 'replace').upper().split())
     except Exception:
         client.shutdown()
         raise
