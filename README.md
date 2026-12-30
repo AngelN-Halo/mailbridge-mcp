@@ -4,7 +4,7 @@ Let your AI assistant search your email and write drafts, while you stay the one
 
 MailBridge is a small server you run on your own computer. It connects an assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) to one mailbox over IMAP. New setups start read-only. If you allow drafting, finished messages land in your normal Drafts folder, where you can review, edit and send them from the mail app you already use.
 
-> **Early preview (0.1.0).** MailBridge grew out of a Yahoo-only version that has been used with a real Yahoo mailbox. This multi-provider version has read, drafted and moved mail on a real Mail-in-a-Box server. Everything else has only been tested against a simulated mail server so far. Start with a mailbox you can afford to experiment with. See [what has been tested](#what-has-been-tested).
+> **Early preview (0.1.1).** MailBridge has read mail and saved formatted drafts on real Yahoo, iCloud and Mail-in-a-Box accounts. It's still new, and some features have only been tested against a simulated mail server. Start with a mailbox you can afford to experiment with. See [what has been tested](#what-has-been-tested).
 
 ## What it can do
 
@@ -112,7 +112,7 @@ The assistant can keep revising a local copy, then save it to your mailbox once.
 | Automated tests, including saving formatted drafts and attachments over TLS to a simulated mail server | Passing |
 | Local stdio connection using the MCP Python SDK | Passing |
 | Docker install, sign-in token and tool listing with made-up credentials | Passing |
-| Reading, searching and saving drafts with a real Yahoo mailbox | Worked in the Yahoo-only version this grew out of. This version has signed in and listed folders so far. |
+| Real Yahoo account | Reading, PDF text and saving a formatted draft worked. Moving mail hasn't been tried. |
 | Real Mail-in-a-Box account | Reading, formatted drafts, replies, forwards, attachments, moving and archiving worked. |
 | Real iCloud account | Reading, PDF text, a formatted draft, archiving and moving worked. |
 | Other real IMAP accounts | Planned |

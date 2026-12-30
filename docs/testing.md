@@ -8,7 +8,7 @@ There are three kinds of testing here, and they don't prove the same thing. **Au
 
 These ran between November 30 and December 28, 2026, on the Yahoo-only version that MailBridge grew out of. The two share most of their mail and drafting code, but MailBridge has new sign-in, provider and folder handling, so these checks need to be repeated.
 
-That has started. On December 30, 2026, MailBridge itself signed in to a real Yahoo mailbox, listed its folders and hid the drafting and trash tools under the `read` preset. No messages were opened. Reading and drafts haven't been repeated yet.
+That has started. On December 30, 2026, MailBridge itself signed in to a real Yahoo mailbox, listed its folders, read one message and its PDF without marking it as read, and saved one formatted draft. The saved copy kept its heading, color, table and list. How it looks in a mail app hasn't been checked.
 
 | What was tried | Result |
 |---|---|
@@ -68,7 +68,7 @@ Tested December 30, 2026 with MailBridge 0.1.0, using a new iCloud account and a
 | Listing folders and checking permissions | Worked |
 | Finding and reading one formatted message | Worked, and it stayed unread |
 | Pulling text from its PDF attachment | Worked |
-| Saving a formatted HTML message to Drafts | Worked after iCloud Mail had been opened once on the web. The saved copy kept its heading, color, table and list. How it looks in a mail app hasn't been checked. |
+| Saving a formatted HTML message to Drafts | Worked after iCloud Mail had been opened once on the web. The saved copy kept its heading, color, table and list, and a person confirmed it looked right. |
 | Archiving a message and moving it back | Worked after a fix. The inbox ended up as it started. |
 
 **Fixed:** iCloud doesn't label its Drafts folder the way other servers do, so MailBridge now looks for Apple's folder name. If the folder doesn't exist yet, it asks you to open [iCloud Mail](https://www.icloud.com/mail) once.
@@ -90,11 +90,11 @@ These run on every change, on Python 3.12 and 3.14:
 
 Each live test starts read-only: check the permissions, sign in, then list folders. Drafts come next, using made-up messages in a mailbox set aside for testing.
 
-- [ ] Yahoo with this version: reading messages, then saving drafts
+- [ ] Yahoo with this version: replies, forwards and organizing mail
 - [ ] Mail-in-a-Box: stars, copy, trash, bulk moves and undo
 - [ ] iCloud Mail: replies, forwards, stars, copy, trash, bulk moves, undo and the full-address sign-in name
 - [ ] Another IMAP provider
-- [ ] Formatted drafts opened in each provider's own mail app (done for Mail-in-a-Box)
+- [ ] Formatted drafts opened in each provider's own mail app (done for Mail-in-a-Box and iCloud)
 - [ ] Replies, attachments and embedded images on the other providers
 - [ ] Stars, copy, move, archive, trash and undo
 - [ ] Find the cause of the unconfirmed read changes
